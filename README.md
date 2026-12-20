@@ -1,0 +1,69 @@
+# Caída de ceniza volcánica
+
+Herramienta web que estima cuánta ceniza cae en cada sitio a partir de la altura de la columna eruptiva, la masa emitida, el tamaño de grano y el viento, con un modelo de advección y difusión tipo Tephra2. Da el mapa de espesores con isopacas, la ceniza en poblados, la incertidumbre por Monte Carlo y el ajuste a datos de campo.
+
+Página: https://henryconteron.github.io/ceniza-volcanica/
+
+**No es un pronóstico oficial.** Es un modelo académico. En Ecuador, el pronóstico y el monitoreo oficiales de caída de ceniza son del [IG-EPN](https://www.igepn.edu.ec/).
+
+## Qué hace
+
+- Carga (kg/m²) y espesor de tefra con el modelo de Suzuki (1983) en la forma de Tephra2 (Bonadonna et al., 2005; Connor y Connor, 2006): columna con liberación de masa en forma de distribución beta, tamaño de grano normal en φ, velocidad de caída según el número de Reynolds, viento que cambia con la altura y difusión lineal o de ley de potencia.
+- La masa se da directamente, como volumen del depósito o como duración de la fase sostenida con la relación de Mastin et al. (2009).
+- Perfil de viento escrito a mano o traído del modelo GFS a través de Open-Meteo.
+- Mapa con isopacas, distribución de tamaños en cualquier punto, ceniza en poblados (Natural Earth) o en sitios propios.
+- Incertidumbre: Monte Carlo en los sitios (percentiles y probabilidad de superar un espesor) y mapa de probabilidad.
+- Ajuste a datos de campo (latitud y longitud o UTM; espesor o carga) con Nelder-Mead, como la versión de inversión de Tephra2.
+- Figura en SVG o PNG, isopacas en GeoJSON, malla y sitios en CSV, y enlace para compartir el escenario.
+- Volcanes del Ecuador continental del Global Volcanism Program y ejemplos de Reventador 2002, Tungurahua 2006 y Pululahua.
+
+La pestaña **Metodología** tiene todas las ecuaciones, la verificación, la comparación con erupciones ecuatorianas y las referencias con DOI.
+
+## Verificación
+
+```
+node tests/pruebas.js
+```
+
+432 pruebas, entre ellas:
+
+- La carga en 366 puntos de 6 escenarios comparada con el programa Tephra2 original compilado desde su fuente: diferencia relativa máxima de 8 × 10⁻⁹, y el reparto por tamaño de grano también coincide. Los valores están en `tests/referencias.json`; `tests/generar_referencias.js` dice cómo regenerarlos.
+- Conservación de la masa, simetría sin viento, linealidad, fórmulas de velocidad terminal, interpolación del viento, isolíneas, relación de Mastin, Monte Carlo, ajuste a datos sintéticos, UTM comparado con PROJ y lectura del viento de Open-Meteo.
+
+```
+node tests/validacion.js
+```
+
+repite las comparaciones con Reventador 2002 (Hall et al., 2004) y, si se le pasan los espesores de campo, con Pululahua (Volentik et al., 2010). Necesitan Node 18 o más nuevo.
+
+## Archivos
+
+```
+index.html               página
+js/tephra.js             modelo de caída de tefra
+js/modelo.js             malla, isolíneas, Monte Carlo, ajuste y Mastin
+js/app.js                interfaz y mapa
+js/trabajador.js         cálculos largos fuera de la página
+js/geo.js, js/utm.js     proyección local y UTM
+js/meteo.js              viento de Open-Meteo
+js/graficos.js           gráficos SVG
+js/figura.js             figura para descargar
+js/colores.js            escalas de color
+js/metodologia.js        pestaña de metodología
+data/volcanes.json       volcanes del Ecuador continental (GVP)
+data/poblados.json       poblados del Ecuador (Natural Earth)
+vendor/katex/            KaTeX para las ecuaciones (MIT)
+tests/                   pruebas y validación
+```
+
+## Datos y licencias
+
+- Código bajo licencia [MIT](LICENSE). Escrito desde las ecuaciones publicadas; no contiene código de Tephra2 (GPL-3), que solo se usó para generar los valores de referencia de las pruebas.
+- `data/volcanes.json`: Global Volcanism Program, Volcanoes of the World 4.9.0, Smithsonian Institution.
+- `data/poblados.json`: Natural Earth, de dominio público.
+- Viento y cotas a pedido: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), modelo GFS de la NOAA y Copernicus GLO-90. Búsqueda de lugares: Nominatim, datos de OpenStreetMap (ODbL).
+- Mapas base de OpenTopoMap, OpenStreetMap y Esri, con sus atribuciones. Leaflet (BSD-2) se carga desde unpkg.
+
+## Límites
+
+Viento igual en todo el mapa y constante durante la erupción, columna vertical (sin pluma doblada ni nube paraguas), sin agregación de ceniza fina y terreno plano a una cota fija para el mapa. Es un modelo de primer orden con fines académicos.

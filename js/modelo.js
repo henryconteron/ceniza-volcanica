@@ -1,0 +1,317 @@
+/* Capa de cálculo sobre el modelo de tefra: malla, sitios, incertidumbre por
+   Monte Carlo, isolíneas, ajuste a datos de campo y relaciones de masa. */
+(function (root) {
+  "use strict";
+  var T = (typeof module !== "undefined" && module.exports) ? require("./tephra.js") : root.TEFRA;
+
+  /* ---------------------------------------------------------------- masa */
+  var RHO_DRE = 2500;   // kg/m³, Mastin et al. (2009)
+  /* Mastin et al. (2009), ec. 1: H = 2.00 V^0.241, H en km sobre el centro de emisión, V en m³/s de roca densa. */
+  function caudalMastin(hKmSobreCrater) { return Math.pow(hKmSobreCrater / 2.0, 1 / 0.241); }
+  function alturaMastin(caudalDRE) { return 2.0 * Math.pow(caudalDRE, 0.241); }
+  function masaMastin(hKmSobreCrater, duracionS) { return caudalMastin(hKmSobreCrater) * RHO_DRE * duracionS; }
+
+  /* ---------------------------------------------------------------- generador aleatorio reproducible */
+  function azar(semilla) {
+    var s = (semilla >>> 0) || 123456789;
+    return function () {   // mulberry32
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ---------------------------------------------------------------- límites automáticos */
+  /* Rectángulo (m, norte/este respecto del centro) que contiene la tefra hasta
+     una carga de corte, a partir del centro y la dispersión de cada parcela. */
+  function limitesAuto(Tab, zp, cargaCorte, maxKm) {
+    var parc = T.centroDeMasa(Tab, zp);
+    var xmin = 0, xmax = 0, ymin = 0, ymax = 0;
+    parc.forEach(function (q) {
+      // Radio al que la gaussiana de esta parcela cae por debajo del corte.
+      var pico = q.m / (2 * Math.PI * q.s * q.s);
+      if (!(pico > cargaCorte)) return;
+      var r = q.s * Math.sqrt(2 * Math.log(pico / cargaCorte));
+      xmin = Math.min(xmin, q.x - r); xmax = Math.max(xmax, q.x + r);
+      ymin = Math.min(ymin, q.y - r); ymax = Math.max(ymax, q.y + r);
+    });
+    var margen = 0.05 * Math.max(xmax - xmin, ymax - ymin, 2000);
+    var l = { nMin: xmin - margen, nMax: xmax + margen, eMin: ymin - margen, eMax: ymax + margen, recortado: false };
+    if (maxKm) {
+      var t = maxKm * 1000;
+      ["nMin", "eMin"].forEach(function (k) { if (l[k] < -t) { l[k] = -t; l.recortado = true; } });
+      ["nMax", "eMax"].forEach(function (k) { if (l[k] > t) { l[k] = t; l.recortado = true; } });
+    }
+    return l;
+  }
+
+  /* ---------------------------------------------------------------- malla */
+  function malla(Tab, lim, nx, ny, zp) {
+    var v = new Float64Array(nx * ny), P = T.precomputar(Tab, zp);
+    var de = (lim.eMax - lim.eMin) / (nx - 1), dn = (lim.nMax - lim.nMin) / (ny - 1);
+    for (var j = 0; j < ny; j++) {
+      var n = lim.nMax - j * dn;            // fila 0 arriba (norte)
+      for (var i = 0; i < nx; i++) v[j * nx + i] = T.cargaRapida(P, n, lim.eMin + i * de);
+    }
+    return { nx: nx, ny: ny, lim: lim, v: v, de: de, dn: dn };
+  }
+
+  /* Masa dentro de la malla (regla del trapecio), para comprobar la conservación. */
+  function masaEnMalla(m) {
+    var s = 0;
+    for (var j = 0; j < m.ny; j++) for (var i = 0; i < m.nx; i++) {
+      var w = (i === 0 || i === m.nx - 1 ? 0.5 : 1) * (j === 0 || j === m.ny - 1 ? 0.5 : 1);
+      s += w * m.v[j * m.nx + i];
+    }
+    return s * m.de * m.dn;
+  }
+
+  /* ---------------------------------------------------------------- isolíneas (cuadrados que marchan) */
+  /* Devuelve segmentos [[x1,y1,x2,y2],...] en índices de malla (i columna, j fila) para cada nivel. */
+  function isolineas(m, niveles) {
+    var nx = m.nx, ny = m.ny, v = m.v, res = [];
+    niveles.forEach(function (c) {
+      var segs = [];
+      for (var j = 0; j < ny - 1; j++) for (var i = 0; i < nx - 1; i++) {
+        var a = v[j * nx + i], b = v[j * nx + i + 1], d = v[(j + 1) * nx + i], cc = v[(j + 1) * nx + i + 1];
+        // esquinas: a (i,j) b (i+1,j) cc (i+1,j+1) d (i,j+1)
+        var k = (a >= c ? 8 : 0) | (b >= c ? 4 : 0) | (cc >= c ? 2 : 0) | (d >= c ? 1 : 0);
+        if (k === 0 || k === 15) continue;
+        var top = [i + f(a, b), j], der = [i + 1, j + f(b, cc)], abj = [i + f(d, cc), j + 1], izq = [i, j + f(a, d)];
+        var centro = (a + b + cc + d) / 4;
+        switch (k) {
+          case 1: case 14: segs.push(izq.concat(abj)); break;
+          case 2: case 13: segs.push(abj.concat(der)); break;
+          case 3: case 12: segs.push(izq.concat(der)); break;
+          case 4: case 11: segs.push(top.concat(der)); break;
+          case 6: case 9: segs.push(top.concat(abj)); break;
+          case 7: case 8: segs.push(izq.concat(top)); break;
+          case 5: if (centro >= c) { segs.push(izq.concat(top)); segs.push(abj.concat(der)); } else { segs.push(izq.concat(abj)); segs.push(top.concat(der)); } break;
+          case 10: if (centro >= c) { segs.push(top.concat(der)); segs.push(izq.concat(abj)); } else { segs.push(izq.concat(top)); segs.push(abj.concat(der)); } break;
+        }
+      }
+      res.push({ nivel: c, segmentos: segs });
+      function f(p, q) { return (c - p) / (q - p); }
+    });
+    return res;
+  }
+
+  /* Une segmentos en polilíneas (para GeoJSON y para dibujar más limpio). */
+  function unirSegmentos(segs) {
+    var clave = function (x, y) { return Math.round(x * 1e6) + "," + Math.round(y * 1e6); };
+    var porPunto = {}, usado = new Array(segs.length), lineas = [];
+    segs.forEach(function (s, k) {
+      [clave(s[0], s[1]), clave(s[2], s[3])].forEach(function (q) { (porPunto[q] = porPunto[q] || []).push(k); });
+    });
+    function siguiente(x, y, ex) {
+      var l = porPunto[clave(x, y)] || [];
+      for (var t = 0; t < l.length; t++) if (!usado[l[t]] && l[t] !== ex) return l[t];
+      return -1;
+    }
+    for (var k = 0; k < segs.length; k++) {
+      if (usado[k]) continue;
+      usado[k] = true;
+      var linea = [[segs[k][0], segs[k][1]], [segs[k][2], segs[k][3]]];
+      [1, 0].forEach(function (lado) {
+        while (true) {
+          var extremo = lado ? linea[linea.length - 1] : linea[0];
+          var s = siguiente(extremo[0], extremo[1], -1);
+          if (s < 0) break;
+          usado[s] = true;
+          var sg = segs[s], otro = clave(sg[0], sg[1]) === clave(extremo[0], extremo[1]) ? [sg[2], sg[3]] : [sg[0], sg[1]];
+          if (lado) linea.push(otro); else linea.unshift(otro);
+        }
+      });
+      lineas.push(linea);
+    }
+    return lineas;
+  }
+
+  /* ---------------------------------------------------------------- incertidumbre */
+  /* Muestrea los parámetros dentro de los rangos dados. rangos: {H:[min,max] (m s.n.m.), M:[min,max] (log-uniforme),
+     phiMed:[min,max], phiSig:[min,max], K:[min,max] (log-uniforme), FTT:[min,max] (log-uniforme),
+     vFactor:[min,max] (multiplica la rapidez del viento), dDir:[min,max] (° que se suman a la dirección)}. */
+  function muestrear(base, perfil, rangos, rnd) {
+    function u(r) { return r[0] + (r[1] - r[0]) * rnd(); }
+    function lu(r) { return Math.exp(Math.log(r[0]) + (Math.log(r[1]) - Math.log(r[0])) * rnd()); }
+    var p = Object.assign({}, base);
+    if (rangos.H) p.H = u(rangos.H);
+    if (rangos.M) p.M = lu(rangos.M);
+    if (rangos.phiMed) p.phiMed = u(rangos.phiMed);
+    if (rangos.phiSig) p.phiSig = u(rangos.phiSig);
+    if (rangos.K) p.K = lu(rangos.K);
+    if (rangos.FTT) p.FTT = lu(rangos.FTT);
+    var f = rangos.vFactor ? u(rangos.vFactor) : 1, dd = rangos.dDir ? u(rangos.dDir) : 0;
+    var pf = perfil.map(function (w) { return { z: w.z, v: w.v * f, dir: w.dir + dd }; });
+    return { p: p, perfil: pf, vFactor: f, dDir: dd };
+  }
+
+  function percentil(ordenado, q) {
+    if (!ordenado.length) return NaN;
+    var h = (ordenado.length - 1) * q, lo = Math.floor(h), hi = Math.ceil(h);
+    return ordenado[lo] + (ordenado[hi] - ordenado[lo]) * (h - lo);
+  }
+
+  /* Monte Carlo en sitios: devuelve, por sitio, las cargas de cada corrida y sus percentiles. */
+  function monteCarloSitios(base, perfil, rangos, sitios, n, semilla, alAvanzar) {
+    var rnd = azar(semilla), cargas = sitios.map(function () { return []; }), muestras = [];
+    for (var k = 0; k < n; k++) {
+      var s = muestrear(base, perfil, rangos, rnd);
+      if (!(s.p.H > s.p.zv + 100)) s.p.H = s.p.zv + 100;
+      var Tab = T.preparar(s.p, s.perfil);
+      sitios.forEach(function (st, i) { cargas[i].push(T.carga(Tab, st.n, st.e, st.z)); });
+      muestras.push(s);
+      if (alAvanzar && (k % 5 === 4)) alAvanzar((k + 1) / n);
+    }
+    return {
+      muestras: muestras,
+      sitios: cargas.map(function (c) {
+        var o = c.slice().sort(function (a, b) { return a - b; });
+        return { cargas: c, p05: percentil(o, 0.05), p50: percentil(o, 0.5), p95: percentil(o, 0.95), media: c.reduce(function (a, b) { return a + b; }, 0) / c.length };
+      })
+    };
+  }
+
+  /* Monte Carlo en malla: probabilidad de que la carga supere un umbral (kg/m²). */
+  function monteCarloMalla(base, perfil, rangos, lim, nx, ny, zp, umbralCarga, n, semilla, alAvanzar) {
+    var rnd = azar(semilla), cuenta = new Float64Array(nx * ny);
+    var de = (lim.eMax - lim.eMin) / (nx - 1), dn = (lim.nMax - lim.nMin) / (ny - 1);
+    for (var k = 0; k < n; k++) {
+      var s = muestrear(base, perfil, rangos, rnd);
+      if (!(s.p.H > s.p.zv + 100)) s.p.H = s.p.zv + 100;
+      var P = T.precomputar(T.preparar(s.p, s.perfil), zp);
+      for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++)
+        if (T.cargaRapida(P, lim.nMax - j * dn, lim.eMin + i * de) >= umbralCarga) cuenta[j * nx + i]++;
+      if (alAvanzar) alAvanzar((k + 1) / n);
+    }
+    for (var q = 0; q < cuenta.length; q++) cuenta[q] /= n;
+    return { nx: nx, ny: ny, lim: lim, v: cuenta, de: de, dn: dn };
+  }
+
+  /* ---------------------------------------------------------------- ajuste a datos de campo */
+  /* Medidas de ajuste. obs y calc en kg/m². */
+  function medidas(obs, calc) {
+    var n = obs.length, chi = 0, se = 0, sl = 0, so = 0, mo = 0;
+    for (var i = 0; i < n; i++) {
+      var e = calc[i] - obs[i];
+      chi += e * e / obs[i];
+      se += e * e;
+      var l = Math.log10(Math.max(calc[i], 1e-12) / obs[i]);
+      sl += l * l;
+      mo += obs[i];
+    }
+    mo /= n;
+    for (i = 0; i < n; i++) so += (obs[i] - mo) * (obs[i] - mo);
+    return { chi2: chi, rmse: Math.sqrt(se / n), rmsLog: Math.sqrt(sl / n), r2: 1 - se / so };
+  }
+
+  /* Nelder-Mead sin restricciones (Lagarias et al., 1998: coeficientes estándar 1, 2, 0.5, 0.5). */
+  function nelderMead(f, x0, paso, maxIt, tol) {
+    var n = x0.length, s = [x0.slice()], fs = [f(x0)];
+    for (var i = 0; i < n; i++) { var x = x0.slice(); x[i] += paso[i]; s.push(x); fs.push(f(x)); }
+    var it = 0;
+    function orden() {
+      var idx = s.map(function (_, k) { return k; }).sort(function (a, b) { return fs[a] - fs[b]; });
+      s = idx.map(function (k) { return s[k]; }); fs = idx.map(function (k) { return fs[k]; });
+    }
+    function comb(a, wa, b, wb) { return a.map(function (v, k) { return wa * v + wb * b[k]; }); }
+    for (; it < maxIt; it++) {
+      orden();
+      if (Math.abs(fs[n] - fs[0]) <= tol * (Math.abs(fs[0]) + 1e-12)) break;
+      var c = new Array(n).fill(0);
+      for (i = 0; i < n; i++) for (var k = 0; k < n; k++) c[k] += s[i][k] / n;
+      var xr = comb(c, 2, s[n], -1), fr = f(xr);
+      if (fr < fs[0]) {
+        var xe = comb(c, 3, s[n], -2), fe = f(xe);
+        if (fe < fr) { s[n] = xe; fs[n] = fe; } else { s[n] = xr; fs[n] = fr; }
+      } else if (fr < fs[n - 1]) { s[n] = xr; fs[n] = fr; }
+      else {
+        var afuera = fr < fs[n];
+        var xc = afuera ? comb(c, 1.5, s[n], -0.5) : comb(c, 0.5, s[n], 0.5), fc = f(xc);
+        if (fc < (afuera ? fr : fs[n])) { s[n] = xc; fs[n] = fc; }
+        else for (i = 1; i <= n; i++) { s[i] = comb(s[0], 0.5, s[i], 0.5); fs[i] = f(s[i]); }
+      }
+    }
+    orden();
+    return { x: s[0], f: fs[0], iteraciones: it };
+  }
+
+  /* Parámetros que se pueden ajustar, con su transformación a un espacio sin límites. */
+  var AJUSTABLES = {
+    M: { nombre: "Masa total", log: true, min: 1e5, max: 1e14 },
+    H: { nombre: "Altura de la columna", log: false, min: null, max: 45000 },
+    phiMed: { nombre: "Mediana del tamaño", log: false, min: -6, max: 8 },
+    phiSig: { nombre: "Desviación del tamaño", log: false, min: 0.3, max: 5 },
+    K: { nombre: "Coeficiente de difusión", log: true, min: 0.1, max: 1e5 },
+    FTT: { nombre: "Umbral de tiempo de caída", log: true, min: 1, max: 1e6 },
+    alfa: { nombre: "α de la columna", log: true, min: 0.2, max: 20 },
+    beta: { nombre: "β de la columna", log: true, min: 0.2, max: 20 },
+    vFactor: { nombre: "Factor del viento", log: true, min: 0.01, max: 10 },
+    dDir: { nombre: "Giro del viento", log: false, min: -180, max: 180 }
+  };
+  function aLibre(nombre, v, minH) {
+    var a = AJUSTABLES[nombre], lo = a.min === null ? minH : a.min, hi = a.max;
+    var t = a.log ? (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) : (v - lo) / (hi - lo);
+    t = Math.min(Math.max(t, 1e-6), 1 - 1e-6);
+    return Math.log(t / (1 - t));
+  }
+  function deLibre(nombre, u, minH) {
+    var a = AJUSTABLES[nombre], lo = a.min === null ? minH : a.min, hi = a.max, t = 1 / (1 + Math.exp(-u));
+    return a.log ? Math.exp(Math.log(lo) + t * (Math.log(hi) - Math.log(lo))) : lo + t * (hi - lo);
+  }
+
+  /* Ajusta los parámetros elegidos a los puntos {n, e, z, obs (kg/m²)}.
+     criterio: "log" (cuadrados de log10 calc/obs), "chi2" (Tephra2) o "rmse". */
+  function ajustar(base, perfil, puntos, libres, criterio, opciones) {
+    opciones = opciones || {};
+    var minH = base.zv + 500, evals = 0;
+    var obs = puntos.map(function (q) { return q.obs; });
+    function construir(u) {
+      var p = Object.assign({}, base), vf = 1, dd = 0;
+      libres.forEach(function (nm, k) {
+        var v = deLibre(nm, u[k], minH);
+        if (nm === "vFactor") vf = v; else if (nm === "dDir") dd = v; else p[nm] = v;
+      });
+      return { p: p, perfil: perfil.map(function (w) { return { z: w.z, v: w.v * vf, dir: w.dir + dd }; }), vFactor: vf, dDir: dd };
+    }
+    function calcular(c) {
+      var Tab = T.preparar(c.p, c.perfil);
+      return puntos.map(function (q) { return T.carga(Tab, q.n, q.e, q.z); });
+    }
+    function objetivo(u) {
+      evals++;
+      var c = construir(u), calc = calcular(c), s = 0;
+      for (var i = 0; i < obs.length; i++) {
+        if (criterio === "chi2") { var e = calc[i] - obs[i]; s += e * e / obs[i]; }
+        else if (criterio === "rmse") { e = calc[i] - obs[i]; s += e * e; }
+        else { var l = Math.log10(Math.max(calc[i], 1e-12) / obs[i]); s += l * l; }
+      }
+      if (opciones.alAvanzar && evals % 20 === 0) opciones.alAvanzar(evals);
+      return isFinite(s) ? s : 1e300;
+    }
+    var x0 = libres.map(function (nm) {
+      var v = nm === "vFactor" ? 1 : nm === "dDir" ? 0 : base[nm];
+      return aLibre(nm, v, minH);
+    });
+    var mejor = null, reinicios = opciones.reinicios || 3;
+    for (var r = 0; r < reinicios; r++) {
+      var ini = mejor ? mejor.x : x0;
+      var res = nelderMead(objetivo, ini, ini.map(function () { return r === 0 ? 0.6 : 0.3; }), opciones.maxIt || 400, 1e-7);
+      if (!mejor || res.f < mejor.f) mejor = res;
+    }
+    var c = construir(mejor.x), calc = calcular(c);
+    return { p: c.p, perfil: c.perfil, vFactor: c.vFactor, dDir: c.dDir, calc: calc, medidas: medidas(obs, calc), evaluaciones: evals, objetivo: mejor.f };
+  }
+
+  var api = {
+    RHO_DRE: RHO_DRE, caudalMastin: caudalMastin, alturaMastin: alturaMastin, masaMastin: masaMastin,
+    azar: azar, limitesAuto: limitesAuto, malla: malla, masaEnMalla: masaEnMalla,
+    isolineas: isolineas, unirSegmentos: unirSegmentos, muestrear: muestrear, percentil: percentil,
+    monteCarloSitios: monteCarloSitios, monteCarloMalla: monteCarloMalla,
+    medidas: medidas, nelderMead: nelderMead, AJUSTABLES: AJUSTABLES, ajustar: ajustar
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.MODELO = api;
+})(this);

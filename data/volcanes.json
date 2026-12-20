@@ -1,0 +1,181 @@
+{
+"fuente": "Global Volcanism Program (2020). Volcanoes of the World, v. 4.9.0 (lista básica de volcanes del Holoceno). Smithsonian Institution. https://doi.org/10.5479/si.GVP.VOTW4-2013",
+"volcanes": [
+{
+"nombre": "Chiles-Cerro Negro",
+"gvp": 351110,
+"lat": 0.817,
+"lon": -77.938,
+"cota": 4698,
+"ultima": "1936 CE"
+},
+{
+"nombre": "Soche",
+"gvp": 352001,
+"lat": 0.552,
+"lon": -77.58,
+"cota": 3955,
+"ultima": "6650 BCE"
+},
+{
+"nombre": "Chachimbiro",
+"gvp": 352002,
+"lat": 0.468,
+"lon": -78.287,
+"cota": 4106,
+"ultima": "3740 BCE"
+},
+{
+"nombre": "Cuicocha",
+"gvp": 352003,
+"lat": 0.308,
+"lon": -78.364,
+"cota": 3246,
+"ultima": "650 CE"
+},
+{
+"nombre": "Imbabura",
+"gvp": 352004,
+"lat": 0.258,
+"lon": -78.183,
+"cota": 4609,
+"ultima": "5550 BCE"
+},
+{
+"nombre": "Mojanda",
+"gvp": 352005,
+"lat": 0.13,
+"lon": -78.27,
+"cota": 4263,
+"ultima": "Unknown"
+},
+{
+"nombre": "Cayambe",
+"gvp": 352006,
+"lat": 0.029,
+"lon": -77.986,
+"cota": 5790,
+"ultima": "1786 CE"
+},
+{
+"nombre": "Reventador",
+"gvp": 352010,
+"lat": -0.077,
+"lon": -77.656,
+"cota": 3562,
+"ultima": "2020 CE"
+},
+{
+"nombre": "Pululahua",
+"gvp": 352011,
+"lat": 0.038,
+"lon": -78.463,
+"cota": 3356,
+"ultima": "290 CE"
+},
+{
+"nombre": "Guagua Pichincha",
+"gvp": 352020,
+"lat": -0.171,
+"lon": -78.598,
+"cota": 4784,
+"ultima": "2002 CE"
+},
+{
+"nombre": "Atacazo",
+"gvp": 352021,
+"lat": -0.353,
+"lon": -78.617,
+"cota": 4463,
+"ultima": "320 BCE"
+},
+{
+"nombre": "Chacana",
+"gvp": 352022,
+"lat": -0.375,
+"lon": -78.25,
+"cota": 4643,
+"ultima": "1773 CE"
+},
+{
+"nombre": "Antisana",
+"gvp": 352030,
+"lat": -0.481,
+"lon": -78.141,
+"cota": 5753,
+"ultima": "1802 CE"
+},
+{
+"nombre": "Aliso",
+"gvp": 352031,
+"lat": -0.53,
+"lon": -78.0,
+"cota": 4267,
+"ultima": "2450 BCE"
+},
+{
+"nombre": "Sumaco",
+"gvp": 352040,
+"lat": -0.538,
+"lon": -77.626,
+"cota": 3990,
+"ultima": "1895 CE"
+},
+{
+"nombre": "Illiniza",
+"gvp": 352041,
+"lat": -0.659,
+"lon": -78.714,
+"cota": 5248,
+"ultima": "Unknown"
+},
+{
+"nombre": "Cotopaxi",
+"gvp": 352050,
+"lat": -0.677,
+"lon": -78.436,
+"cota": 5911,
+"ultima": "2016 CE"
+},
+{
+"nombre": "Quilotoa",
+"gvp": 352060,
+"lat": -0.85,
+"lon": -78.9,
+"cota": 3914,
+"ultima": "1280 CE"
+},
+{
+"nombre": "Chimborazo",
+"gvp": 352071,
+"lat": -1.464,
+"lon": -78.815,
+"cota": 6310,
+"ultima": "550 CE"
+},
+{
+"nombre": "Tungurahua",
+"gvp": 352080,
+"lat": -1.467,
+"lon": -78.442,
+"cota": 5023,
+"ultima": "2016 CE"
+},
+{
+"nombre": "Licto",
+"gvp": 352081,
+"lat": -1.78,
+"lon": -78.613,
+"cota": 3336,
+"ultima": "Unknown"
+},
+{
+"nombre": "Sangay",
+"gvp": 352090,
+"lat": -2.005,
+"lon": -78.341,
+"cota": 5286,
+"ultima": "2020 CE"
+}
+]
+}

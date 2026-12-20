@@ -1,0 +1,354 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Estima el espesor y la carga de ceniza volcánica en cada sitio a partir de la altura de la columna, la masa, el tamaño de grano y el viento, con un modelo de advección-difusión tipo Tephra2. Incertidumbre por Monte Carlo y ajuste a datos de campo. No es un pronóstico oficial.">
+  <title>Caída de ceniza volcánica</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="contenedor cab-fila">
+      <svg class="logo" viewBox="0 0 64 48" aria-hidden="true">
+        <path class="l-c2" d="M6 46 L26 20 H34 L58 46 Z"/>
+        <path class="l-pluma" d="M30 20 C 28 12, 34 8, 40 9 C 46 4, 56 8, 54 14 C 60 16, 58 22, 52 22 C 50 26, 42 25, 40 22" fill="none"/>
+        <path class="l-ceniza" d="M44 26 l-2 5 M50 25 l-2 6 M56 24 l-2 5" fill="none"/>
+      </svg>
+      <div class="cab-texto">
+        <h1>Caída de ceniza volcánica</h1>
+        <p class="sub">Con la altura de la columna, la masa emitida, el tamaño de grano y el viento, estima cuánta ceniza cae en cada sitio, con un modelo de advección y difusión tipo Tephra2.</p>
+      </div>
+      <details class="menu-informe">
+        <summary>Compartir y datos</summary>
+        <div class="menu">
+          <button id="i-enlace" type="button">Copiar enlace con el escenario</button>
+          <button id="i-svg" type="button">Descargar figura (SVG)</button>
+          <button id="i-png" type="button">Descargar figura (PNG)</button>
+          <button id="i-geojson" type="button">Descargar isopacas (GeoJSON)</button>
+          <button id="i-csv" type="button">Descargar la malla (CSV)</button>
+          <button id="i-sitios" type="button">Descargar los sitios (CSV)</button>
+          <button id="i-borrar" type="button" class="peligro">Volver al ejemplo inicial</button>
+          <p class="menu-nota">El escenario se guarda en este navegador.</p>
+        </div>
+      </details>
+    </div>
+    <div class="contenedor">
+      <p class="aviso-oficial"><b>No es un pronóstico oficial.</b> Es un modelo académico. Para alertas y pronósticos de caída de ceniza en Ecuador sigue al <a href="https://www.igepn.edu.ec/" rel="noopener">Instituto Geofísico de la Escuela Politécnica Nacional (IG-EPN)</a> y a las autoridades de gestión de riesgos.</p>
+      <p class="nota-estado oculta" id="i-nota" aria-live="polite"></p>
+    </div>
+  </header>
+
+  <nav class="pestanas" role="tablist" aria-label="Secciones">
+    <div class="contenedor">
+      <button role="tab" data-panel="escenario" class="activa" aria-selected="true">Escenario</button>
+      <button role="tab" data-panel="sitios" aria-selected="false">Sitios e incertidumbre</button>
+      <button role="tab" data-panel="ajuste" aria-selected="false">Ajustar a datos de campo</button>
+      <button role="tab" data-panel="metodologia" aria-selected="false">Metodología</button>
+    </div>
+  </nav>
+
+  <main class="contenedor">
+
+    <!-- ================= ESCENARIO ================= -->
+    <section id="escenario" class="panel activo" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos">
+          <div class="tarjeta">
+            <div class="tit-tarjeta">
+              <h2>Volcán</h2>
+              <label class="campo">Ejemplo
+                <select id="x-ejemplo">
+                  <option value="">Elegir…</option>
+                  <option value="reventador2002">Reventador, 3 de noviembre de 2002</option>
+                  <option value="tungurahua2006">Tungurahua, 16 y 17 de agosto de 2006</option>
+                  <option value="pululahua">Pululahua, erupción de hace 2450 años</option>
+                </select>
+              </label>
+            </div>
+            <p class="nota" id="x-ejemplo-nota"></p>
+            <div class="rejilla-entradas">
+              <label class="campo ancho">Volcán
+                <select id="v-volcan"></select></label>
+              <label class="campo">Longitud del centro de emisión
+                <span class="con-unidad" data-u="°"><input type="number" id="v-lon" step="0.001"></span></label>
+              <label class="campo">Latitud del centro de emisión
+                <span class="con-unidad" data-u="°"><input type="number" id="v-lat" step="0.001"></span></label>
+              <label class="campo">Cota del centro de emisión
+                <span class="con-unidad" data-u="m"><input type="number" id="v-zv" min="0" max="7000" step="10"></span></label>
+            </div>
+            <div class="acciones"><button class="boton suave mini" id="v-mover" type="button">Ubicar el centro de emisión en el mapa</button></div>
+
+            <h3>Erupción</h3>
+            <div class="rejilla-entradas">
+              <label class="campo">Altura de la columna (sobre el nivel del mar)
+                <span class="con-unidad" data-u="m"><input type="number" id="e-H" min="500" max="50000" step="100"></span></label>
+              <label class="campo">Cómo dar la cantidad emitida
+                <select id="e-modo">
+                  <option value="masa">Masa total</option>
+                  <option value="volumen">Volumen del depósito</option>
+                  <option value="mastin">Duración (Mastin et al., 2009)</option>
+                </select></label>
+              <label class="campo" id="c-M">Masa total de tefra
+                <span class="con-unidad" data-u="kg"><input type="number" id="e-M" min="1e3" step="any"></span></label>
+              <label class="campo oculto" id="c-V">Volumen del depósito
+                <span class="con-unidad" data-u="km³"><input type="number" id="e-V" min="0" step="any"></span></label>
+              <label class="campo oculto" id="c-dur">Duración de la fase sostenida
+                <span class="con-unidad" data-u="min"><input type="number" id="e-dur" min="1" step="1"></span></label>
+            </div>
+            <div class="cifras" id="e-cifras"></div>
+
+            <h3>Tamaño de grano total</h3>
+            <div class="rejilla-entradas">
+              <label class="campo">Mediana
+                <span class="con-unidad" data-u="φ"><input type="number" id="g-med" min="-6" max="8" step="0.1"></span></label>
+              <label class="campo">Desviación estándar
+                <span class="con-unidad" data-u="φ"><input type="number" id="g-sig" min="0.3" max="5" step="0.1"></span></label>
+            </div>
+            <p class="nota" id="g-nota"></p>
+
+            <h3>Viento</h3>
+            <div class="rejilla-entradas">
+              <label class="campo">Cómo dar la dirección
+                <select id="w-conv">
+                  <option value="hacia">Hacia donde va la ceniza</option>
+                  <option value="desde">De donde viene el viento (meteorológica)</option>
+                </select></label>
+            </div>
+            <div class="tabla-viento">
+              <table class="tabla" id="w-tabla">
+                <thead><tr><th class="num">Altura (m s.n.m.)</th><th class="num">Rapidez (m/s)</th><th class="num">Dirección (°)</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="acciones">
+              <button class="boton suave mini" id="w-agregar" type="button">Agregar nivel</button>
+              <button class="boton suave mini" id="w-uniforme" type="button">Viento uniforme</button>
+            </div>
+            <details class="desplegable" id="w-pronostico">
+              <summary>Usar el viento de un modelo meteorológico</summary>
+              <p class="nota">Trae el perfil de viento sobre el volcán del modelo GFS de la NOAA a través de <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (datos bajo <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>), en los niveles de presión de 1000 a 10 hPa. Sirve para un pronóstico de los próximos días o para los últimos días; es un modelo y puede diferir del viento real.</p>
+              <div class="rejilla-entradas">
+                <label class="campo">Fecha y hora (UTC)
+                  <input type="datetime-local" id="w-fecha" step="3600"></label>
+              </div>
+              <div class="acciones"><button class="boton mini" id="w-traer" type="button">Traer el viento</button></div>
+              <p class="nota" id="w-estado"></p>
+            </details>
+            <div class="grafico-cont" id="g-viento"></div>
+
+            <details class="desplegable" id="o-avanzado">
+              <summary>Parámetros del modelo</summary>
+              <div class="rejilla-entradas">
+                <label class="campo">Forma de la columna, α
+                  <input type="number" id="a-alfa" min="0.2" max="20" step="0.1"></label>
+                <label class="campo">Forma de la columna, β
+                  <input type="number" id="a-beta" min="0.2" max="20" step="0.1"></label>
+                <label class="campo">Coeficiente de difusión K (partículas gruesas)
+                  <span class="con-unidad" data-u="m²/s"><input type="number" id="a-K" min="0.1" step="any"></span></label>
+                <label class="campo">Difusividad turbulenta C (partículas finas)
+                  <span class="con-unidad" data-u="m²/s"><input type="number" id="a-C" min="0.001" step="0.01"></span></label>
+                <label class="campo">Umbral del tiempo de caída
+                  <span class="con-unidad" data-u="s"><input type="number" id="a-FTT" min="1" step="any"></span></label>
+                <label class="campo">Densidad de las partículas finas (líticas)
+                  <span class="con-unidad" data-u="kg/m³"><input type="number" id="a-rhoLit" min="500" max="3500" step="10"></span></label>
+                <label class="campo">Densidad de las partículas gruesas (pómez)
+                  <span class="con-unidad" data-u="kg/m³"><input type="number" id="a-rhoPum" min="200" max="3500" step="10"></span></label>
+                <label class="campo">Densidad del depósito
+                  <span class="con-unidad" data-u="kg/m³"><input type="number" id="a-rhoDep" min="200" max="2500" step="10"></span></label>
+                <label class="campo">Tamaño más grueso
+                  <span class="con-unidad" data-u="φ"><input type="number" id="a-phiMin" min="-10" max="0" step="1"></span></label>
+                <label class="campo">Tamaño más fino
+                  <span class="con-unidad" data-u="φ"><input type="number" id="a-phiMax" min="2" max="15" step="1"></span></label>
+                <label class="campo">Cota del terreno en el mapa
+                  <span class="con-unidad" data-u="m"><input type="number" id="a-zp" min="0" max="6000" step="10"></span></label>
+                <label class="campo">Pasos en la columna y en el tamaño
+                  <select id="a-pasos"><option value="30">30 × 30 (rápido)</option><option value="50">50 × 50</option><option value="75">75 × 75</option><option value="100">100 × 100 (fino)</option></select></label>
+              </div>
+              <p class="nota">Con α = β = 1 la ceniza sale por igual de toda la altura de la columna; con α &gt; β se concentra arriba. K controla cuánto se abre la nube cerca del volcán y C, lejos. El umbral separa los dos regímenes de difusión. La metodología explica cada uno.</p>
+            </details>
+          </div>
+        </div>
+
+        <div class="col-res con-res">
+          <div class="tarjeta">
+            <div class="mapa-cont"><div id="mapa" role="application" aria-label="Mapa de caída de ceniza"></div></div>
+            <div class="mapa-barra">
+              <label class="campo">Mostrar
+                <select id="m-capa">
+                  <option value="espesor">Espesor</option>
+                  <option value="carga">Carga</option>
+                  <option value="prob">Probabilidad de superar un umbral</option>
+                </select></label>
+              <label class="campo">Extensión
+                <select id="m-ext">
+                  <option value="1">Hasta 1 mm</option>
+                  <option value="0.1" selected>Hasta 0.1 mm</option>
+                  <option value="0.01">Hasta 0.01 mm</option>
+                </select></label>
+              <label class="campo">Resolución
+                <select id="m-res"><option value="81">81 × 81</option><option value="121" selected>121 × 121</option><option value="181">181 × 181</option></select></label>
+            </div>
+            <p class="nota" id="m-nota">Toca el mapa para ver la ceniza en ese punto.</p>
+          </div>
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Resultados</h2></div>
+            <div class="cifras" id="r-cifras"></div>
+            <div id="r-avisos"></div>
+            <div id="r-punto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SITIOS ================= -->
+    <section id="sitios" class="panel" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos">
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Sitios</h2></div>
+            <p class="nota">Los poblados de la lista son los de Natural Earth (dominio público) dentro del mapa. Puedes buscar otro por nombre, tocar el mapa en la pestaña Escenario con «Agregar sitio» o pegar una lista.</p>
+            <div class="fila">
+              <label class="campo ancho">Buscar un lugar en Ecuador
+                <input type="text" id="s-buscar" placeholder="Por ejemplo: Baños de Agua Santa"></label>
+              <button class="boton mini" id="s-buscar-b" type="button">Buscar</button>
+            </div>
+            <div id="s-resultados"></div>
+            <p class="nota pie">La búsqueda usa <a href="https://nominatim.openstreetmap.org/" rel="noopener">Nominatim</a>, con datos © colaboradores de OpenStreetMap (ODbL).</p>
+            <div class="acciones">
+              <button class="boton suave mini" id="s-clic" type="button">Agregar sitio tocando el mapa</button>
+              <button class="boton suave mini" id="s-cotas" type="button">Poner la cota de cada sitio</button>
+              <button class="boton suave mini" id="s-poblados" type="button">Volver a los poblados de la zona</button>
+              <button class="boton suave mini" id="s-vaciar" type="button">Quitar todos</button>
+            </div>
+            <p class="nota" id="s-cotas-nota">Las cotas vienen del modelo de elevación Copernicus GLO-90 a través de Open-Meteo (CC BY 4.0). La cota cambia un poco el tiempo de caída.</p>
+            <details class="desplegable">
+              <summary>Pegar una lista de sitios</summary>
+              <p class="nota">Una línea por sitio: nombre, latitud, longitud y, si quieres, cota en metros, separados por comas, tabuladores o punto y coma.</p>
+              <textarea id="s-pegar" rows="5" placeholder="Machachi; -0.510; -78.567; 2940"></textarea>
+              <div class="acciones"><button class="boton mini" id="s-pegar-b" type="button">Agregar</button></div>
+            </details>
+          </div>
+
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Incertidumbre</h2></div>
+            <p class="nota">Cada corrida toma valores al azar dentro de estos rangos (uniformes; la masa, K y el umbral, en escala logarítmica) y recalcula la ceniza. Así se ve cuánto pesa no conocer bien la erupción y el viento.</p>
+            <div class="rejilla-entradas">
+              <label class="campo">Altura de la columna ±
+                <span class="con-unidad" data-u="m"><input type="number" id="u-H" min="0" step="100"></span></label>
+              <label class="campo">Masa: entre ÷ y ×
+                <input type="number" id="u-M" min="1" step="0.1"></label>
+              <label class="campo">Mediana del tamaño ±
+                <span class="con-unidad" data-u="φ"><input type="number" id="u-med" min="0" step="0.1"></span></label>
+              <label class="campo">Desviación del tamaño ±
+                <span class="con-unidad" data-u="φ"><input type="number" id="u-sig" min="0" step="0.1"></span></label>
+              <label class="campo">K: entre ÷ y ×
+                <input type="number" id="u-K" min="1" step="0.5"></label>
+              <label class="campo">Rapidez del viento ±
+                <span class="con-unidad" data-u="%"><input type="number" id="u-v" min="0" max="90" step="5"></span></label>
+              <label class="campo">Dirección del viento ±
+                <span class="con-unidad" data-u="°"><input type="number" id="u-dir" min="0" max="180" step="5"></span></label>
+              <label class="campo">Corridas
+                <select id="u-n"><option value="100">100</option><option value="300" selected>300</option><option value="1000">1000</option></select></label>
+              <label class="campo">Umbral de espesor
+                <span class="con-unidad" data-u="mm"><input type="number" id="u-umbral" min="0.001" step="any"></span></label>
+            </div>
+            <div class="acciones">
+              <button class="boton" id="u-correr" type="button">Calcular la incertidumbre en los sitios</button>
+              <button class="boton suave" id="u-mapa" type="button">Mapa de probabilidad de superar el umbral</button>
+            </div>
+            <div class="progreso oculto" id="u-progreso"><div></div></div>
+          </div>
+        </div>
+
+        <div class="col-res">
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Ceniza en cada sitio</h2></div>
+            <div id="s-tabla"></div>
+            <p class="nota" id="s-nota-tabla"></p>
+          </div>
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Qué significa un espesor</h2></div>
+            <div id="s-umbrales"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= AJUSTE ================= -->
+    <section id="ajuste" class="panel" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos">
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Tus datos de campo</h2></div>
+            <p class="nota">Pega una medida por línea. Las coordenadas pueden ser latitud y longitud en grados o UTM (este y norte en metros, en la zona y hemisferio del volcán). El ajuste busca los parámetros de la erupción que mejor reproducen el depósito, como hace la versión de inversión de Tephra2 (Connor y Connor, 2006).</p>
+            <div class="rejilla-entradas">
+              <label class="campo">Coordenadas
+                <select id="d-coord"><option value="geo">Latitud, longitud</option><option value="utm">UTM este, norte</option></select></label>
+              <label class="campo">Medida
+                <select id="d-medida"><option value="cm">Espesor en cm</option><option value="mm">Espesor en mm</option><option value="kgm2">Carga en kg/m²</option></select></label>
+              <label class="campo">Cota de los puntos (si no la pones)
+                <span class="con-unidad" data-u="m"><input type="number" id="d-z" min="0" max="6000" step="10"></span></label>
+            </div>
+            <textarea id="d-datos" rows="8" placeholder="-0.510, -78.567, 2.5"></textarea>
+            <p class="nota">Columnas: coordenada 1, coordenada 2, medida y, si quieres, cota en metros. El espesor se pasa a carga con la densidad del depósito del escenario.</p>
+            <div class="acciones">
+              <button class="boton suave mini" id="d-leer" type="button">Leer los datos</button>
+              <button class="boton suave mini" id="d-ejemplo" type="button">Datos sintéticos de prueba</button>
+            </div>
+            <p class="nota" id="d-estado"></p>
+          </div>
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Qué ajustar</h2></div>
+            <div class="chips" id="d-libres"></div>
+            <div class="rejilla-entradas">
+              <label class="campo">Medida del ajuste
+                <select id="d-criterio">
+                  <option value="log">Error en logaritmo (recomendado)</option>
+                  <option value="chi2">Chi cuadrado de Tephra2</option>
+                  <option value="rmse">Error cuadrático medio</option>
+                </select></label>
+            </div>
+            <p class="nota">Lo que no marques queda fijo en el valor del escenario. El viento ajusta un factor de la rapidez y un giro de todo el perfil. Ajustar muchos parámetros con pocos puntos da soluciones que no son únicas: la altura de la columna, K y el tamaño de grano se compensan entre sí (Connor y Connor, 2006; Volentik et al., 2010).</p>
+            <div class="acciones">
+              <button class="boton" id="d-ajustar" type="button">Ajustar</button>
+            </div>
+            <div class="progreso oculto" id="d-progreso"><div></div></div>
+          </div>
+        </div>
+        <div class="col-res">
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Resultado del ajuste</h2></div>
+            <div id="d-resultado"><p class="nota">Aún no hay ajuste.</p></div>
+            <div class="grafico-cont" id="g-ajuste"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= METODOLOGÍA ================= -->
+    <section id="metodologia" class="panel texto" role="tabpanel">
+      <div class="tarjeta" id="metodo"></div>
+    </section>
+  </main>
+
+  <footer class="contenedor pie-pagina">
+    <p>Código abierto bajo licencia MIT · <a href="https://github.com/henryconteron/ceniza-volcanica">Repositorio en GitHub</a> · Ver también el <a href="https://henryconteron.github.io/escenario-sismico/">escenario sísmico</a>, la <a href="https://henryconteron.github.io/okada-deformacion/">deformación cosísmica</a> y el <a href="https://henryconteron.github.io/mapa-sismos/">mapa de sismos</a></p>
+    <p>Volcanes: Global Volcanism Program, Smithsonian Institution. Poblados: Natural Earth. Modelo académico de primer orden; no reemplaza la información oficial del IG-EPN.</p>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="js/tephra.js"></script>
+  <script src="js/geo.js"></script>
+  <script src="js/modelo.js"></script>
+  <script src="js/utm.js"></script>
+  <script src="js/meteo.js"></script>
+  <script src="js/colores.js"></script>
+  <script src="js/graficos.js"></script>
+  <script src="js/figura.js"></script>
+  <script src="js/metodologia.js"></script>
+  <script src="js/app.js"></script>
+</body></html>

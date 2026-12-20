@@ -1,0 +1,209 @@
+{
+"fuente": "Natural Earth, Populated Places 1:10m v5 (dominio público). https://www.naturalearthdata.com",
+"poblados": [
+{
+"nombre": "Puyo",
+"lat": -1.483,
+"lon": -77.987,
+"pob": 24881
+},
+{
+"nombre": "Tulcán",
+"lat": 0.822,
+"lon": -77.732,
+"pob": 83000
+},
+{
+"nombre": "Piñas",
+"lat": -3.67,
+"lon": -79.65,
+"pob": 16981
+},
+{
+"nombre": "Guaranda",
+"lat": -1.61,
+"lon": -79.01,
+"pob": 27866
+},
+{
+"nombre": "Azogues",
+"lat": -2.74,
+"lon": -78.84,
+"pob": 69087
+},
+{
+"nombre": "Salinas",
+"lat": -2.2,
+"lon": -80.98,
+"pob": 43862
+},
+{
+"nombre": "Alausí",
+"lat": -2.19,
+"lon": -78.85,
+"pob": 14294
+},
+{
+"nombre": "Sangolquí",
+"lat": -0.31,
+"lon": -78.46,
+"pob": 178582
+},
+{
+"nombre": "Muisne",
+"lat": 0.61,
+"lon": -80.02,
+"pob": 13393
+},
+{
+"nombre": "San Gabriel",
+"lat": 0.61,
+"lon": -77.84,
+"pob": 16066
+},
+{
+"nombre": "Macará",
+"lat": -4.3796,
+"lon": -79.95,
+"pob": 13035
+},
+{
+"nombre": "Zamora",
+"lat": -4.0696,
+"lon": -78.97,
+"pob": 15276
+},
+{
+"nombre": "Latacunga",
+"lat": -0.9296,
+"lon": -78.61,
+"pob": 94972
+},
+{
+"nombre": "Milagro",
+"lat": -2.1796,
+"lon": -79.6,
+"pob": 109970
+},
+{
+"nombre": "Babahoyo",
+"lat": -1.7996,
+"lon": -79.54,
+"pob": 76279
+},
+{
+"nombre": "Chone",
+"lat": -0.6896,
+"lon": -80.09,
+"pob": 44751
+},
+{
+"nombre": "Jipijapa",
+"lat": -1.3496,
+"lon": -80.58,
+"pob": 35901
+},
+{
+"nombre": "Yaupi",
+"lat": -2.8543,
+"lon": -77.9363,
+"pob": 293
+},
+{
+"nombre": "Macas",
+"lat": -2.3096,
+"lon": -78.12,
+"pob": 23687
+},
+{
+"nombre": "Cayambe",
+"lat": 0.0504,
+"lon": -78.16,
+"pob": 27881
+},
+{
+"nombre": "Ambato",
+"lat": -1.2696,
+"lon": -78.62,
+"pob": 281425
+},
+{
+"nombre": "Tena",
+"lat": -0.9796,
+"lon": -77.81,
+"pob": 31126
+},
+{
+"nombre": "Valdez",
+"lat": 1.2671,
+"lon": -78.9855,
+"pob": 11441
+},
+{
+"nombre": "San Lorenzo",
+"lat": 1.2704,
+"lon": -78.8601,
+"pob": 20209
+},
+{
+"nombre": "Esmeraldas",
+"lat": 0.9304,
+"lon": -79.67,
+"pob": 173101
+},
+{
+"nombre": "Ibarra",
+"lat": 0.3604,
+"lon": -78.13,
+"pob": 146741
+},
+{
+"nombre": "Portoviejo",
+"lat": -1.06,
+"lon": -80.46,
+"pob": 213601
+},
+{
+"nombre": "Machala",
+"lat": -3.26,
+"lon": -79.96,
+"pob": 213034
+},
+{
+"nombre": "Loja",
+"lat": -3.99,
+"lon": -79.21,
+"pob": 126368
+},
+{
+"nombre": "Manta",
+"lat": -0.98,
+"lon": -80.73,
+"pob": 183166
+},
+{
+"nombre": "Riobamba",
+"lat": -1.67,
+"lon": -78.65,
+"pob": 172464
+},
+{
+"nombre": "Cuenca",
+"lat": -2.9,
+"lon": -79.0,
+"pob": 286878
+},
+{
+"nombre": "Quito",
+"lat": -0.213,
+"lon": -78.502,
+"pob": 1701000
+},
+{
+"nombre": "Guayaquil",
+"lat": -2.2181,
+"lon": -79.922,
+"pob": 2514000
+}
+]
+}
