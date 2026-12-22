@@ -198,6 +198,21 @@ REF.escenarios.forEach(function (e) {
   ok(pf.every(function (w, i) { return i === 0 || w.z > pf[i - 1].z; }), "niveles ordenados por altura");
 })();
 
+// Listas pegadas
+(function () {
+  var LE = require(path.join(__dirname, "../js/lectura.js"));
+  function med(t) { var r = LE.medidas(t); return r.malas.length ? "malas " + r.malas : r.medidas.map(function (d) { return [d.a, d.b, d.medida, d.z].join("|"); }).join(" "); }
+  [["-0.510, -78.567, 2.5", "-0.51|-78.567|2.5|"], ["-0.510; -78.567; 2,5", "-0.51|-78.567|2.5|"], ["-0,510; -78,567; 2,5; 3100", "-0.51|-78.567|2.5|3100"], ["-0,510 -78,567 2,5", "-0.51|-78.567|2.5|"],
+    ["780123; 9942100; 2,5", "780123|9942100|2.5|"], ["780123,5; 9942100,2; 2,5", "780123.5|9942100.2|2.5|"], ["# nota\n\n-0.5 -78.5 3", "-0.5|-78.5|3|"]]
+    .forEach(function (c) { ok(med(c[0]) === c[1], "medida «" + c[0] + "»: " + med(c[0])); });
+  ["-0,510, -78,567, 2,5", "-0.5; -78.5; 2.5x", "-0.5; -78.5", "-0.5; -78.5; 0", "-0,5,-78,5,2,5", "-0.5; -78.5; 2; alta"].forEach(function (t) { ok(med(t) === "malas 1", "medida «" + t + "» se rechaza: " + med(t)); });
+  function sit(t) { var r = LE.sitios(t); return r.malas.length ? "malas " + r.malas : r.sitios.map(function (d) { return [d.nombre, d.lat, d.lon, d.z].join("|"); }).join(" "); }
+  [["Machachi; -0.510; -78.567; 2940", "Machachi|-0.51|-78.567|2940"], ["Prueba; -1,10; -78,50; 2500", "Prueba|-1.1|-78.5|2500"], ["Baños de Agua,-1.396,-78.42", "Baños de Agua|-1.396|-78.42|"], ["Baños, Tungurahua; -1.396; -78.42", "Baños, Tungurahua|-1.396|-78.42|"]]
+    .forEach(function (c) { ok(sit(c[0]) === c[1], "sitio «" + c[0] + "»: " + sit(c[0])); });
+  ok(sit("A; 10; 200") === "malas 1" && sit("nombre; lat; lon") === "malas 1", "sitio fuera de rango o encabezado");
+  ok(LE.avisoMalas([1, 2, 3, 4, 5, 6, 7]) === "; no entendí las líneas 1, 2, 3, 4, 5 y 2 más" && LE.avisoMalas([3]) === "; no entendí la línea 3" && LE.avisoMalas([]) === "", "aviso de líneas");
+})();
+
 console.log(resumen1.join("\n"));
 console.log(total + " pruebas, " + fallas + " fallas");
 process.exit(fallas ? 1 : 0);

@@ -1,22 +1,17 @@
 /* Interfaz de la herramienta de caída de ceniza. Cálculos en tephra.js y modelo.js. */
 (function () {
   "use strict";
-  var T = window.TEFRA, G = window.GEO, MO = window.MODELO, C = window.COLORES, GR = window.Graficos;
+  var T = window.TEFRA, G = window.GEO, MO = window.MODELO, C = window.COLORES, GR = window.Graficos, LE = window.LECTURA;
+  var N = window.Nucleo, esc = N.esc, descargar = N.descargar;
   var CLAVE = "ceniza-volcanica-v1";
 
   // ---------------------------------------------------------------- utilidades
   function $(id) { return document.getElementById(id); }
-  function num(id) { var v = parseFloat(String($(id).value).replace(",", ".")); return isFinite(v) ? v : NaN; }
-  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function num(id) { return N.numero($(id).value); }
   function nota(txt) {
     var n = $("i-nota");
     n.textContent = txt; n.classList.toggle("oculta", !txt);
     if (txt) setTimeout(function () { if (n.textContent === txt) { n.textContent = ""; n.classList.add("oculta"); } }, 5000);
-  }
-  function descargar(nombre, contenido, tipo) {
-    var b = contenido instanceof Blob ? contenido : new Blob([contenido], { type: tipo || "text/plain" }), a = document.createElement("a");
-    a.href = URL.createObjectURL(b); a.download = nombre; document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
   }
   /* Número legible: 3.2 × 10¹¹ */
   var SUP = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
@@ -636,17 +631,10 @@
   $("s-poblados").addEventListener("click", poblados);
   $("s-vaciar").addEventListener("click", function () { S.sitios = []; MC = null; pintarSitios(); tablaSitios(); guardar(); });
   $("s-pegar-b").addEventListener("click", function () {
-    var n = 0, malas = 0;
-    $("s-pegar").value.split(/\r?\n/).forEach(function (l) {
-      if (!l.trim()) return;
-      var c = l.split(/[;\t,]/).map(function (x) { return x.trim(); });
-      var lat = parseFloat(c[1]), lon = parseFloat(c[2]), z = parseFloat(c[3]);
-      if (c.length >= 3 && isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
-        S.sitios.push({ nombre: c[0] || "Sitio", lat: lat, lon: lon, z: isFinite(z) ? z : S.zp }); n++;
-      } else malas++;
-    });
+    var r = LE.sitios($("s-pegar").value);
+    r.sitios.forEach(function (x) { S.sitios.push({ nombre: x.nombre, lat: x.lat, lon: x.lon, z: x.z === null ? S.zp : x.z }); });
     MC = null; pintarSitios(); tablaSitios(); guardar();
-    nota(n + " sitios agregados" + (malas ? "; " + malas + " líneas no se entendieron" : "") + ".");
+    nota(r.sitios.length + " sitios agregados" + LE.avisoMalas(r.malas) + ".");
   });
   $("s-buscar-b").addEventListener("click", buscarLugar);
   $("s-buscar").addEventListener("keydown", function (e) { if (e.key === "Enter") buscarLugar(); });
@@ -754,28 +742,23 @@
 
   /* Lee los datos pegados. Devuelve puntos en metros respecto del centro de emisión, con la carga en kg/m². */
   function leerDatos() {
-    var UTM = window.UTM, P = proyeccion(), out = [], malas = 0, zona = UTM.zona(S.lon);
-    S.ajuste.texto.split(/\r?\n/).forEach(function (l, i) {
-      if (!l.trim() || /^\s*#/.test(l)) return;
-      var c = l.trim().split(/[;\t,\s]+/).map(function (x) { return parseFloat(x); });
-      if (c.length < 3 || !isFinite(c[0]) || !isFinite(c[1]) || !isFinite(c[2]) || !(c[2] > 0)) { malas++; return; }
-      var lat, lon;
-      if (S.ajuste.coord === "utm") {
-        var g = UTM.aGeo(c[0], c[1], zona, c[1] > 5e6);
-        lat = g[0]; lon = g[1];
-      } else { lat = c[0]; lon = c[1]; }
-      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) { malas++; return; }
+    var UTM = window.UTM, P = proyeccion(), out = [], leido = LE.medidas(S.ajuste.texto), malas = leido.malas, zona = UTM.zona(S.lon);
+    leido.medidas.forEach(function (d) {
+      var lat = d.a, lon = d.b;
+      if (S.ajuste.coord === "utm") { var g = UTM.aGeo(d.a, d.b, zona, d.b > 5e6); lat = g[0]; lon = g[1]; }
+      if (!LE.enElMapa(lat, lon)) { malas.push(d.linea); return; }
       var q = P.aKm(lon, lat), carga;
-      if (S.ajuste.medida === "cm") carga = c[2] / 100 * S.rhoDep;
-      else if (S.ajuste.medida === "mm") carga = c[2] / 1000 * S.rhoDep;
-      else carga = c[2];
-      out.push({ n: q[1] * 1000, e: q[0] * 1000, z: isFinite(c[3]) ? c[3] : S.ajuste.z, obs: carga, lat: lat, lon: lon, medida: c[2], nombre: "Línea " + (i + 1) });
+      if (S.ajuste.medida === "cm") carga = d.medida / 100 * S.rhoDep;
+      else if (S.ajuste.medida === "mm") carga = d.medida / 1000 * S.rhoDep;
+      else carga = d.medida;
+      out.push({ n: q[1] * 1000, e: q[0] * 1000, z: d.z === null ? S.ajuste.z : d.z, obs: carga, lat: lat, lon: lon, medida: d.medida, nombre: "Línea " + d.linea });
     });
+    malas.sort(function (x, y) { return x - y; });
     return { puntos: out, malas: malas };
   }
   $("d-leer").addEventListener("click", function () {
     var r = leerDatos(); DATOS = r.puntos;
-    $("d-estado").textContent = r.puntos.length + " puntos leídos" + (r.malas ? "; " + r.malas + " líneas no se entendieron." : ".") +
+    $("d-estado").textContent = r.puntos.length + " puntos leídos" + LE.avisoMalas(r.malas) + "." +
       (r.puntos.length ? " Distancias al centro de emisión: de " + Math.min.apply(null, r.puntos.map(dist)).toFixed(1) + " a " + Math.max.apply(null, r.puntos.map(dist)).toFixed(1) + " km." : "");
     pintarDatos();
     function dist(q) { return Math.hypot(q.n, q.e) / 1000; }

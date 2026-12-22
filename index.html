@@ -225,7 +225,7 @@
             <p class="nota" id="s-cotas-nota">Las cotas vienen del modelo de elevación Copernicus GLO-90 a través de Open-Meteo (CC BY 4.0). La cota cambia un poco el tiempo de caída.</p>
             <details class="desplegable">
               <summary>Pegar una lista de sitios</summary>
-              <p class="nota">Una línea por sitio: nombre, latitud, longitud y, si quieres, cota en metros, separados por comas, tabuladores o punto y coma.</p>
+              <p class="nota">Una línea por sitio: nombre, latitud, longitud y, si quieres, cota en metros, separados por comas, tabuladores o punto y coma. Si usas coma decimal, separa con punto y coma.</p>
               <textarea id="s-pegar" rows="5" placeholder="Machachi; -0.510; -78.567; 2940"></textarea>
               <div class="acciones"><button class="boton mini" id="s-pegar-b" type="button">Agregar</button></div>
             </details>
@@ -292,7 +292,7 @@
                 <span class="con-unidad" data-u="m"><input type="number" id="d-z" min="0" max="6000" step="10"></span></label>
             </div>
             <textarea id="d-datos" rows="8" placeholder="-0.510, -78.567, 2.5"></textarea>
-            <p class="nota">Columnas: coordenada 1, coordenada 2, medida y, si quieres, cota en metros. El espesor se pasa a carga con la densidad del depósito del escenario.</p>
+            <p class="nota">Columnas: coordenada 1, coordenada 2, medida y, si quieres, cota en metros. Si usas coma decimal, separa con punto y coma. El espesor se pasa a carga con la densidad del depósito del escenario.</p>
             <div class="acciones">
               <button class="boton suave mini" id="d-leer" type="button">Leer los datos</button>
               <button class="boton suave mini" id="d-ejemplo" type="button">Datos sintéticos de prueba</button>
@@ -340,10 +340,12 @@
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/katex/katex.min.js"></script>
+  <script src="vendor/nucleo/nucleo.js"></script>
   <script src="js/tephra.js"></script>
   <script src="js/geo.js"></script>
   <script src="js/modelo.js"></script>
   <script src="js/utm.js"></script>
+  <script src="js/lectura.js"></script>
   <script src="js/meteo.js"></script>
   <script src="js/colores.js"></script>
   <script src="js/graficos.js"></script>

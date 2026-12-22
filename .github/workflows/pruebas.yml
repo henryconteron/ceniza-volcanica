@@ -20,6 +20,7 @@ jobs:
           node-version: 22
       - name: Cálculo
         run: |
+          node tests/nucleo.cjs
           node tests/pruebas.js
       - name: Página completa en Chrome
         run: node tests/pagina.mjs

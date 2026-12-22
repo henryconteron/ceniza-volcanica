@@ -53,6 +53,7 @@ js/metodologia.js        pestaña de metodología
 data/volcanes.json       volcanes del Ecuador continental (GVP)
 data/poblados.json       poblados del Ecuador (Natural Earth)
 vendor/katex/            KaTeX para las ecuaciones (MIT)
+vendor/nucleo/           geo-nucleo, funciones comunes con mis otras herramientas (MIT; no se edita aquí)
 tests/                   pruebas y validación
 ```
 

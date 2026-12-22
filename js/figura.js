@@ -6,7 +6,7 @@
   var C = root.COLORES;
   var ANCHO = 1000, ALTO = 820, MAP = { x: 70, y: 70, w: 650, h: 650 };
 
-  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var esc = root.Nucleo.esc;
   function paso(r) { var b = r / 6, m = Math.pow(10, Math.floor(Math.log10(b))), x = b / m; return (x < 1.5 ? 1 : x < 3 ? 2 : x < 7 ? 5 : 10) * m; }
 
   function raster(capa) {
