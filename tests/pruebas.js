@@ -95,6 +95,17 @@ REF.escenarios.forEach(function (e) {
   ok(D[1].dir === 370 && D[2].dir === 340, "las direcciones se desenrollan por el camino corto (" + D.map(function (x) { return x.dir; }) + ")");
 })();
 
+// Un perfil que empieza por encima del centro de emisión no puede girar el viento ni frenarlo.
+(function () {
+  var base = { zv: 5000, H: 15000, M: 1e10, phiMin: -5, phiMax: 7, phiMed: 0, phiSig: 2, rhoLit: 2600, rhoPum: 1000, alfa: 3, beta: 1.5, K: 1000, FTT: 3600, C: 0.04, nCol: 50, nPart: 30 };
+  function perfil(dir) { return T.extenderHaciaAbajo(T.desenrollarDirecciones([{ z: 10000, v: 20, dir: dir }, { z: 15000, v: 30, dir: dir }])); }
+  var a = T.preparar(base, perfil(350)), b = T.preparar(base, perfil(-10));
+  [[20000, 0], [0, 20000], [-20000, 0], [15000, -5000]].forEach(function (q) { cerca(T.carga(a, q[0], q[1], 2500), T.carga(b, q[0], q[1], 2500), 1e-9 * (1 + T.carga(a, q[0], q[1], 2500)), "350° y −10° dan la misma carga en " + q); });
+  var W = T.vientoEnNiveles(perfil(350), 5000, 15000, 10);
+  cerca(W[0].v, 20, 1e-12, "bajo el primer dato se mantiene la rapidez"); cerca(W[0].dir * 180 / Math.PI, 350, 1e-9, "y la dirección");
+  var p0 = [{ z: 0, v: 3, dir: 90 }, { z: 9000, v: 9, dir: 90 }]; ok(T.extenderHaciaAbajo(p0) === p0, "un perfil que ya empieza a 0 m no cambia");
+})();
+
 // ---------------------------------------------------------------- 6. Isolíneas
 (function () {
   var n = 101, v = new Float64Array(n * n);

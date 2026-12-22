@@ -134,7 +134,7 @@
       phiMed: S.phiMed, phiSig: S.phiSig, C: S.C, K: S.K, FTT: S.FTT, rhoLit: S.rhoLit, rhoPum: S.rhoPum,
       nCol: S.pasos, nPart: S.pasos };
   }
-  function perfil() { return T.desenrollarDirecciones(S.viento); }
+  function perfil() { return T.extenderHaciaAbajo(T.desenrollarDirecciones(S.viento)); }
   function proyeccion() { return G.Proyeccion(S.lon, S.lat); }
   function aMm(carga) { return carga / S.rhoDep * 1000; }
 
@@ -241,9 +241,9 @@
     var tb = $("w-tabla").querySelector("tbody");
     S.viento.sort(function (a, b) { return a.z - b.z; });
     tb.innerHTML = S.viento.map(function (w, i) {
-      return "<tr><td><input type='number' data-i='" + i + "' data-c='z' min='0' max='60000' step='100' value='" + w.z + "'></td>" +
-        "<td><input type='number' data-i='" + i + "' data-c='v' min='0' max='150' step='0.5' value='" + (+w.v.toFixed(2)) + "'></td>" +
-        "<td><input type='number' data-i='" + i + "' data-c='dir' min='0' max='360' step='1' value='" + (+((dirMostrada(w.dir) % 360 + 360) % 360).toFixed(1)) + "'></td>" +
+      return "<tr><td><input type='number' data-i='" + i + "' data-c='z' aria-label='Altura en m, nivel " + (i + 1) + "' min='0' max='60000' step='100' value='" + w.z + "'></td>" +
+        "<td><input type='number' data-i='" + i + "' data-c='v' aria-label='Rapidez en m/s, nivel " + (i + 1) + "' min='0' max='150' step='0.5' value='" + (+w.v.toFixed(2)) + "'></td>" +
+        "<td><input type='number' data-i='" + i + "' data-c='dir' aria-label='Dirección en grados, nivel " + (i + 1) + "' min='0' max='360' step='1' value='" + (+((dirMostrada(w.dir) % 360 + 360) % 360).toFixed(1)) + "'></td>" +
         "<td><button type='button' class='boton suave mini' data-quitar='" + i + "' aria-label='Quitar nivel'>×</button></td></tr>";
     }).join("");
     $("w-estado").innerHTML = S.vientoFuente ? esc(S.vientoFuente) + ". Datos: <a href='https://open-meteo.com/' rel='noopener'>Open-Meteo</a> (CC BY 4.0), modelo GFS de la NOAA." : "";
@@ -562,6 +562,8 @@
     if (S.H - S.zv < 2000) av.push("Columna baja: en penachos débiles el viento dobla la columna, cosa que este modelo no representa.");
     var t = perfil(), vtop = t.length ? t[t.length - 1].z : 0;
     if (vtop < S.H) av.push("El perfil de viento termina a " + vtop + " m; por encima se usa el último valor.");
+    var zmin = Math.min.apply(null, S.viento.map(function (w) { return w.z; }));
+    if (zmin > S.zv) av.push("El perfil de viento empieza a " + zmin + " m, por encima del centro de emisión; por debajo se usa el primer valor.");
     $("r-avisos").innerHTML = av.map(function (a) { return "<p class='aviso'>" + esc(a) + "</p>"; }).join("");
     if (S.sitios.length) tablaSitios();
   }

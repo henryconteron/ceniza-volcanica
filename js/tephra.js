@@ -84,6 +84,13 @@
     return out;
   }
 
+  /* Si el perfil empieza por encima del suelo, repite el primer dato a 0 m. Tephra2 interpola desde rapidez y
+     dirección cero al nivel del mar: el viento se frena y además gira hacia el norte (0°), un giro que no está
+     en los datos y que depende de si la dirección se escribe 350° o −10°. */
+  function extenderHaciaAbajo(perfil) {
+    return perfil.length && perfil[0].z > 0 ? [{ z: 0, v: perfil[0].v, dir: perfil[0].dir }].concat(perfil) : perfil;
+  }
+
   /* Distribución beta sin normalizar, como en Tephra2 (con el desplazamiento de 0.001 en los extremos). */
   function betaSinNorm(x, a1, b1) { return Math.pow(x, a1) * Math.pow(1 - x, b1); }
 
@@ -232,7 +239,7 @@
     preparar: preparar, carga: carga, precomputar: precomputar, cargaRapida: cargaRapida, centroDeMasa: centroDeMasa,
     velocidadTerminal: velocidadTerminal, densidadParticula: densidadParticula,
     densidadAire: densidadAire, phiAm: phiAm, vientoEnNiveles: vientoEnNiveles,
-    desenrollarDirecciones: desenrollarDirecciones,
+    desenrollarDirecciones: desenrollarDirecciones, extenderHaciaAbajo: extenderHaciaAbajo,
     CONST: { G: G, RHO_AIRE_0: RHO_AIRE_0, H_ESCALA: H_ESCALA, MU_AIRE: MU_AIRE, PHI_LITICO: PHI_LITICO, PHI_PUMEX: PHI_PUMEX }
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

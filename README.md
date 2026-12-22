@@ -25,7 +25,7 @@ La pestaña **Metodología** tiene todas las ecuaciones, la verificación, la co
 node tests/pruebas.js
 ```
 
-432 pruebas, entre ellas:
+439 pruebas, entre ellas:
 
 - La carga en 366 puntos de 6 escenarios comparada con el programa Tephra2 original compilado desde su fuente: diferencia relativa máxima de 8 × 10⁻⁹, y el reparto por tamaño de grano también coincide. Los valores están en `tests/referencias.json`; `tests/generar_referencias.js` dice cómo regenerarlos.
 - Conservación de la masa, simetría sin viento, linealidad, fórmulas de velocidad terminal, interpolación del viento, isolíneas, relación de Mastin, Monte Carlo, ajuste a datos sintéticos, UTM comparado con PROJ y lectura del viento de Open-Meteo.
@@ -62,7 +62,7 @@ tests/                   pruebas y validación
 - `data/volcanes.json`: Global Volcanism Program, Volcanoes of the World 4.9.0, Smithsonian Institution.
 - `data/poblados.json`: Natural Earth, de dominio público.
 - Viento y cotas a pedido: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), modelo GFS de la NOAA y Copernicus GLO-90. Búsqueda de lugares: Nominatim, datos de OpenStreetMap (ODbL).
-- Mapas base de OpenTopoMap, OpenStreetMap y Esri, con sus atribuciones. Leaflet (BSD-2) se carga desde unpkg.
+- Mapas base de OpenTopoMap, OpenStreetMap y Esri, con sus atribuciones. Leaflet (BSD-2) va incluido en `vendor/leaflet`.
 
 ## Límites
 
