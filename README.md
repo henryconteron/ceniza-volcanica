@@ -67,3 +67,7 @@ tests/                   pruebas y validación
 ## Límites
 
 Viento igual en todo el mapa y constante durante la erupción, columna vertical (sin pluma doblada ni nube paraguas), sin agregación de ceniza fina y terreno plano a una cota fija para el mapa. Es un modelo de primer orden con fines académicos.
+
+## Citar y cambios
+
+Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las pestañas (necesita Node 22, sin instalar nada más).

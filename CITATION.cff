@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Si usas esta herramienta, cítala con estos datos."
+type: software
+title: "Caída de ceniza volcánica"
+authors:
+  - family-names: Conteron
+    given-names: Henry
+url: "https://henryconteron.github.io/ceniza-volcanica/"
+repository-code: "https://github.com/henryconteron/ceniza-volcanica"
+license: MIT
+abstract: "Estima el espesor y la carga de ceniza volcánica en cada sitio a partir de la altura de la columna, la masa, el tamaño de grano y el viento, con un modelo de advección-difusión tipo Tephra2. Incertidumbre por Monte Carlo y ajuste a datos de campo. No es un pronóstico oficial."
+keywords:
+  - "volcanología"
+  - "ceniza volcánica"
+  - "advección y difusión"
+  - "Ecuador"
