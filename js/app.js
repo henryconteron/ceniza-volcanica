@@ -69,10 +69,11 @@
 
   function inicial() {
     return {
-      volcan: "Reventador", lon: -77.656, lat: -0.077, zv: 3562,
-      H: 17000, modo: "masa", M: 3e11, V: 0.3, dur: 45,
+      // Escenario de partida: valores redondos para que siempre haya algo que calcular. El informe dice cuáles no se cambiaron.
+      v: 2, puesto: {}, sel: 0, volcan: "Reventador", lon: -77.656, lat: -0.077, zv: 3562,
+      H: 10000, modo: "mastin", M: 1e10, V: 0.01, dur: 60,
       phiMed: 2, phiSig: 2, phiMin: -6, phiMax: 10,
-      conv: "hacia", viento: [], vientoFuente: "",
+      conv: "hacia", viento: [{ z: 0, v: 10, dir: 270 }, { z: 30000, v: 10, dir: 270 }], vientoFuente: "",
       alfa: 3, beta: 2, K: 1000, C: 0.04, FTT: 3600, rhoLit: 2600, rhoPum: 1000, rhoDep: 1000, zp: 2800, pasos: 50,
       capa: "espesor", ext: 0.1, res: 121, ejemplo: "",
       sitios: [],
@@ -83,34 +84,41 @@
   var S = inicial();
 
   function guardar() {
+    if (!Object.keys(S.puesto).length && !S.ajuste.texto.trim()) return; // todavía es el escenario de partida
     try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { /* sin almacenamiento */ }
   }
   function valido(s) {
     return s && isFinite(s.lon) && isFinite(s.lat) && isFinite(s.zv) && isFinite(s.H) && Array.isArray(s.viento) && Array.isArray(s.sitios);
   }
+  function todoPuesto() { S.v = 2; S.puesto = { volcan: 1, H: 1, masa: 1, grano: 1, viento: 1 }; }
+  var DE = { "v-lon": "volcan", "v-lat": "volcan", "v-zv": "volcan", "e-H": "H", "e-M": "masa", "e-V": "masa", "e-dur": "masa", "g-med": "grano", "g-sig": "grano" };
   function cargarEstado() {
     var h = location.hash.match(/^#e=(.+)$/);
     if (h) {
       try {
         var s = JSON.parse(decodeURIComponent(escape(atob(h[1]))));
-        if (valido(s)) { S = Object.assign(inicial(), s); return "enlace"; }
+        if (valido(s)) { S = Object.assign(inicial(), s); if (s.v !== 2) todoPuesto(); return "enlace"; }
       } catch (e) { /* enlace dañado */ }
     }
     try {
       var g = JSON.parse(localStorage.getItem(CLAVE));
-      if (valido(g)) { S = Object.assign(inicial(), g); return "guardado"; }
+      // La versión anterior guardaba sola el ejemplo de 2002: si sigue puesto, no es de la persona.
+      if (valido(g) && !(g.v !== 2 && g.ejemplo === "reventador2002")) { S = Object.assign(inicial(), g); if (g.v !== 2) todoPuesto(); return "guardado"; }
     } catch (e) { /* nada guardado */ }
     return null;
   }
 
   // ---------------------------------------------------------------- pestañas
-  function abrir(panel) {
+  function abrir(panel, sinPaso) {
     document.querySelectorAll(".pestanas button").forEach(function (x) {
       var activo = x.dataset.panel === panel;
       x.classList.toggle("activa", activo); x.setAttribute("aria-selected", activo ? "true" : "false");
     });
     document.querySelectorAll(".panel").forEach(function (x) { x.classList.toggle("activo", x.id === panel); });
-    if (panel === "escenario" && mapa) setTimeout(function () { mapa.invalidateSize(); }, 50);
+    Marco.detalle(panel, sinPaso);
+    if (panel === "viento") dibujarViento();
+    // El mapa se crea al abrirlo: hasta entonces no se pide nada a otros sitios.
+    if (panel === "escenario") { if (!mapa) { iniciarMapa(); if (MALLA) { pintarCapa(); pintarVolcan(); pintarSitios(); pintarDatos(); } } setTimeout(function () { mapa.invalidateSize(); encuadrarMapa(); }, 50); }
     if (panel === "sitios") tablaSitios();
     if (panel === "metodologia" && window.METODO && !$("metodo").dataset.listo) {
       window.METODO.render($("metodo")); $("metodo").dataset.listo = "1";
@@ -195,12 +203,12 @@
     return (s / 86400).toFixed(1) + " días";
   }
 
-  CAMPOS.forEach(function (c) { $(c[0]).addEventListener("input", function () { if (leerFormulario()) { S.ejemplo = ""; cifrasErupcion(); recalcular(); } }); });
-  $("e-modo").addEventListener("change", function () { S.modo = $("e-modo").value; modoMasa(); recalcular(); });
+  CAMPOS.forEach(function (c) { $(c[0]).addEventListener("input", function () { if (leerFormulario()) { S.ejemplo = ""; if (DE[c[0]]) S.puesto[DE[c[0]]] = 1; cifrasErupcion(); recalcular(); } }); });
+  $("e-modo").addEventListener("change", function () { S.modo = $("e-modo").value; S.puesto.masa = 1; S.ejemplo = ""; modoMasa(); recalcular(); });
   $("a-pasos").addEventListener("change", function () { S.pasos = +$("a-pasos").value; recalcular(); });
   $("m-capa").addEventListener("change", function () {
     S.capa = $("m-capa").value;
-    if (S.capa === "prob" && !PROB) nota("Primero calcula el mapa de probabilidad en la pestaña Sitios e incertidumbre.");
+    if (S.capa === "prob" && !PROB) nota("Primero calcula el mapa de probabilidad en Tu sitio.");
     pintarCapa(); guardar();
   });
   $("m-ext").addEventListener("change", function () { S.ext = +$("m-ext").value; recalcular(); });
@@ -211,7 +219,7 @@
   $("v-volcan").addEventListener("change", function () {
     var v = VOLCANES.filter(function (x) { return x.nombre === $("v-volcan").value; })[0];
     if (!v) return;
-    S.volcan = v.nombre; S.lon = v.lon; S.lat = v.lat; S.zv = v.cota; S.ejemplo = "";
+    S.volcan = v.nombre; S.lon = v.lon; S.lat = v.lat; S.zv = v.cota; S.ejemplo = ""; S.puesto.volcan = 1;
     if (S.H <= S.zv + 500) S.H = S.zv + 8000;
     llenar(); poblados(); recalcular(true);
   });
@@ -225,7 +233,7 @@
     S = Object.assign(base, { sitios: S.sitios, unc: S.unc, ajuste: S.ajuste });
     Object.keys(e).forEach(function (c) { if (c !== "nota" && c !== "volcan") S[c] = JSON.parse(JSON.stringify(e[c])); });
     if (v) { S.volcan = v.nombre; S.lon = v.lon; S.lat = v.lat; S.zv = v.cota; }
-    S.ejemplo = k; S.vientoFuente = "";
+    S.ejemplo = k; S.vientoFuente = ""; todoPuesto(); S.sel = 0;
     llenar(); poblados(); recalcular(true);
   }
 
@@ -250,7 +258,7 @@
     var v = parseFloat(String(t.value).replace(",", "."));
     if (!isFinite(v) || (t.dataset.c !== "dir" && v < 0)) { t.classList.add("invalido"); return; }
     var w = S.viento[+t.dataset.i];
-    if (t.dataset.c === "dir") w.dir = dirInterna(v); else w[t.dataset.c] = v;
+    if (t.dataset.c === "dir") w.dir = dirInterna(v); else w[t.dataset.c] = v; S.puesto.viento = 1;
     S.vientoFuente = ""; S.ejemplo = "";
     tablaViento(); recalcular();
   });
@@ -258,17 +266,17 @@
     var i = ev.target.dataset.quitar;
     if (i === undefined) return;
     if (S.viento.length < 2) { nota("El perfil necesita al menos un nivel."); return; }
-    S.viento.splice(+i, 1); tablaViento(); recalcular();
+    S.viento.splice(+i, 1); S.puesto.viento = 1; S.ejemplo = ""; tablaViento(); recalcular();
   });
   $("w-conv").addEventListener("change", function () { S.conv = $("w-conv").value; tablaViento(); guardar(); });
   $("w-agregar").addEventListener("click", function () {
     var u = S.viento[S.viento.length - 1] || { z: 0, v: 10, dir: 270 };
-    S.viento.push({ z: u.z + 3000, v: u.v, dir: u.dir }); tablaViento(); recalcular();
+    S.viento.push({ z: u.z + 3000, v: u.v, dir: u.dir }); S.puesto.viento = 1; S.ejemplo = ""; tablaViento(); recalcular();
   });
   $("w-uniforme").addEventListener("click", function () {
     var u = S.viento[0] || { v: 10, dir: 270 };
     S.viento = [{ z: 0, v: u.v, dir: u.dir }, { z: Math.max(30000, S.H + 2000), v: u.v, dir: u.dir }];
-    S.vientoFuente = ""; tablaViento(); recalcular();
+    S.vientoFuente = ""; S.puesto.viento = 1; S.ejemplo = ""; tablaViento(); recalcular();
   });
   function dibujarViento() {
     if (!S.viento.length) return;
@@ -292,11 +300,11 @@
       if (!res.ok || res.j.error) throw new Error(res.j.reason || "respuesta no válida");
       var niveles = perfilOpenMeteo(res.j);
       if (niveles.length < 3) throw new Error("no hay datos para esa hora");
-      S.viento = niveles; S.ejemplo = "";
+      S.viento = niveles; S.ejemplo = ""; S.puesto.viento = 1;
       S.vientoFuente = "Viento del " + hora.replace("T", " a las ") + " UTC sobre " + (S.volcan || "el centro de emisión");
       tablaViento(); recalcular();
     }).catch(function (e) {
-      $("w-estado").textContent = "No se pudo traer el viento (" + e.message + "). Open-Meteo guarda los pronósticos de GFS de los últimos meses y de los próximos 16 días.";
+      Marco.aviso("No se pudo traer el viento."); $("w-estado").textContent = "No se pudo traer el viento (" + e.message + "). Open-Meteo guarda los pronósticos de GFS de los últimos meses y de los próximos 16 días.";
     });
   });
 
@@ -365,7 +373,7 @@
     $("m-nota").textContent = "Toca el mapa para ver la ceniza en ese punto.";
   }
   $("v-mover").addEventListener("click", function () {
-    modo = "volcan"; $("mapa").classList.add("modo-activo");
+    abrir("escenario"); modo = "volcan"; $("mapa").classList.add("modo-activo");
     $("m-nota").textContent = "Toca el mapa donde está el centro de emisión.";
   });
   $("s-clic").addEventListener("click", function () {
@@ -376,15 +384,15 @@
   function clicMapa(e) {
     var lon = e.latlng.lng, lat = e.latlng.lat;
     if (modo === "volcan") {
-      S.lon = +lon.toFixed(4); S.lat = +lat.toFixed(4); S.volcan = ""; S.ejemplo = "";
+      S.lon = +lon.toFixed(4); S.lat = +lat.toFixed(4); S.volcan = ""; S.ejemplo = ""; S.puesto.volcan = 1;
       terminarModo(); llenar(); recalcular(true);
       nota("Revisa la cota del centro de emisión; no se toma del mapa.");
       return;
     }
     if (modo === "sitio") {
-      S.sitios.push({ nombre: "Sitio " + (S.sitios.length + 1), lat: +lat.toFixed(4), lon: +lon.toFixed(4), z: S.zp });
+      S.sitios.push({ nombre: "Sitio " + (S.sitios.length + 1), lat: +lat.toFixed(4), lon: +lon.toFixed(4), z: S.zp }); S.sel = S.sitios.length - 1; S.puesto.sitio = 1;
       terminarModo(); pintarSitios(); MC = null; tablaSitios(); guardar();
-      nota("Sitio agregado. Puedes cambiarle el nombre y la cota en la pestaña Sitios e incertidumbre.");
+      nota("Sitio agregado. Puedes cambiarle el nombre y la cota en Tu sitio.");
       return;
     }
     consultar(lon, lat);
@@ -424,7 +432,7 @@
     if (!(p.M > 0) || !(p.H > p.zv)) return;
     calculando = true;
     var id = ++ultimaPeticion;
-    $("r-cifras").classList.add("cargando");
+    $("r-cifras").classList.add("cargando"); Marco.refrescar();
     PROB = null; MC = null;
     calcular({ tipo: "malla", p: p, perfil: perfil(), zp: S.zp, corte: S.ext * S.rhoDep / 1000, maxKm: 750, nx: S.res, ny: S.res }, function (r) {
       calculando = false;
@@ -434,16 +442,16 @@
       recortar();
       pintarCapa(); pintarVolcan(); pintarSitios(); resumen();
       if (encuadrar) encuadrarMapa();
-      if (pendiente) { var e = pendiente.encuadrar; pendiente = null; lanzar(e); }
+      if (pendiente) { var e = pendiente.encuadrar; pendiente = null; lanzar(e); } else Marco.refrescar();
     }, function (err) {
       calculando = false; $("r-cifras").classList.remove("cargando"); pendiente = null;
-      $("r-avisos").innerHTML = "<p class='aviso'>No se pudo calcular: " + esc(err) + "</p>";
+      $("r-avisos").innerHTML = "<p class='aviso'>No se pudo calcular: " + esc(err) + "</p>"; Marco.refrescar();
     });
   }
   /* Marca si la malla automática quedó recortada a 750 km del centro de emisión. */
   function recortar() { MALLA.grande = !!MALLA.lim.recortado; }
   function encuadrarMapa() {
-    if (!MALLA) return;
+    if (!MALLA || !mapa) return;
     var b = limitesGeo(MALLA.lim);
     mapa.fitBounds(b, { padding: [10, 10], maxZoom: 11 });
   }
@@ -464,9 +472,8 @@
     return { m: m, v: v, esc: C.ESPESOR, unidad: "mm", titulo: "Espesor de ceniza (" + S.rhoDep + " kg/m³)" };
   }
   function pintarCapa() {
-    if (!mapa) return;
-    if (capaImagen) { mapa.removeLayer(capaImagen); capaImagen = null; }
-    capaIso.clearLayers();
+    if (mapa && capaImagen) { mapa.removeLayer(capaImagen); capaImagen = null; }
+    if (mapa) capaIso.clearLayers();
     var c = capaActual();
     if (!c) return;
     var m = c.m, cv = document.createElement("canvas"); cv.width = m.nx; cv.height = m.ny;
@@ -479,7 +486,7 @@
       img.data[4 * k] = col[0]; img.data[4 * k + 1] = col[1]; img.data[4 * k + 2] = col[2]; img.data[4 * k + 3] = 205;
     }
     ctx.putImageData(img, 0, 0);
-    capaImagen = L.imageOverlay(cv.toDataURL(), limitesGeo(m.lim, 0.5), { pane: "ceniza", opacity: 0.75, interactive: false, className: "img-ceniza" }).addTo(mapa);
+    if (mapa) capaImagen = L.imageOverlay(cv.toDataURL(), limitesGeo(m.lim, 0.5), { pane: "ceniza", opacity: 0.75, interactive: false, className: "img-ceniza" }).addTo(mapa);
     // Isolíneas.
     var P = proyeccion(), vm = { nx: m.nx, ny: m.ny, v: c.v };
     var niveles = c.esc.niveles.filter(function (n, i) { return usadas[i] || usadas[i - 1]; });
@@ -495,7 +502,7 @@
       ISO.lineas.push({ nivel: iso.nivel, lineas: lineas });
       var txt = C.etiqueta(iso.nivel, c.unidad);
       lineas.forEach(function (ll) {
-        if (ll.length < 3) return;
+        if (!mapa || ll.length < 3) return;
         L.polyline(ll, { color: "#3b2414", weight: 1.2, opacity: 0.85, interactive: true }).bindTooltip(txt, { sticky: true }).addTo(capaIso);
       });
     });
@@ -512,6 +519,7 @@
   }
   var ISO = null;
   function pintarVolcan() {
+    if (!mapa) return;
     capaVolcan.clearLayers();
     var ic = L.divIcon({ className: "icono-volcan", html: "<svg viewBox='0 0 20 18' width='20' height='18'><path d='M1 17 L10 2 L19 17 Z'/></svg>", iconSize: [20, 18], iconAnchor: [10, 12] });
     L.marker([S.lat, S.lon], { icon: ic, keyboard: false }).bindTooltip(esc(S.volcan || "Centro de emisión")).addTo(capaVolcan);
@@ -629,9 +637,9 @@
     if (tr && ev.target.tagName !== "INPUT" && MC) { SEL = +tr.dataset.fila; tablaSitios(); }
   });
   $("s-poblados").addEventListener("click", poblados);
-  $("s-vaciar").addEventListener("click", function () { S.sitios = []; MC = null; pintarSitios(); tablaSitios(); guardar(); });
+  $("s-vaciar").addEventListener("click", function () { S.sitios = []; S.sel = 0; S.puesto.sitio = 1; MC = null; pintarSitios(); tablaSitios(); guardar(); });
   $("s-pegar-b").addEventListener("click", function () {
-    var r = LE.sitios($("s-pegar").value);
+    var r = LE.sitios($("s-pegar").value); S.puesto.sitio = 1;
     r.sitios.forEach(function (x) { S.sitios.push({ nombre: x.nombre, lat: x.lat, lon: x.lon, z: x.z === null ? S.zp : x.z }); });
     MC = null; pintarSitios(); tablaSitios(); guardar();
     nota(r.sitios.length + " sitios agregados" + LE.avisoMalas(r.malas) + ".");
@@ -650,7 +658,7 @@
         }).join("");
         $("s-resultados").querySelectorAll("button").forEach(function (b) {
           b.addEventListener("click", function () {
-            var x = lista[+b.dataset.k];
+            var x = lista[+b.dataset.k]; S.puesto.sitio = 1;
             S.sitios.push({ nombre: String(x.name || x.display_name.split(",")[0]).slice(0, 80), lat: +(+x.lat).toFixed(4), lon: +(+x.lon).toFixed(4), z: S.zp });
             MC = null; pintarSitios(); tablaSitios(); guardar(); $("s-resultados").innerHTML = "";
           });
@@ -700,8 +708,8 @@
     barra("u-progreso", 0);
     var b = $("u-correr"); b.disabled = true;
     calcular({ tipo: "mcSitios", p: params(), perfil: perfil(), rangos: rangos(), sitios: sitiosLocales(), n: S.unc.n, semilla: 20061 }, function (r) {
-      b.disabled = false; barra("u-progreso", 1); MC = r; SEL = 0; tablaSitios();
-    }, function (e) { b.disabled = false; barra("u-progreso", 1); nota("No se pudo calcular: " + e); }, function (m) { if (m.avance !== undefined) barra("u-progreso", m.avance); });
+      b.disabled = false; barra("u-progreso", 1); MC = r; SEL = 0; tablaSitios(); Marco.refrescar();
+    }, function (e) { b.disabled = false; barra("u-progreso", 1); nota("No se pudo calcular: " + e); Marco.refrescar(); }, function (m) { if (m.avance !== undefined) barra("u-progreso", m.avance); });
   });
   $("u-mapa").addEventListener("click", function () {
     if (!MALLA) return;
@@ -798,8 +806,8 @@
     var antes = { p: p };
     calcular({ tipo: "ajuste", p: p, perfil: perfil(), puntos: DATOS.map(function (q) { return { n: q.n, e: q.e, z: q.z, obs: q.obs }; }),
       libres: S.ajuste.libres.slice(), criterio: S.ajuste.criterio, reinicios: 3, maxIt: 400 }, function (res) {
-      b.disabled = false; barra("d-progreso", 1); AJ = res; AJ.antes = antes; mostrarAjuste();
-    }, function (e) { b.disabled = false; barra("d-progreso", 1); nota("No se pudo ajustar: " + e); },
+      b.disabled = false; barra("d-progreso", 1); AJ = res; AJ.antes = antes; mostrarAjuste(); Marco.refrescar();
+    }, function (e) { b.disabled = false; barra("d-progreso", 1); nota("No se pudo ajustar: " + e); Marco.refrescar(); },
     function (m) { if (m.evaluaciones) barra("d-progreso", Math.min(0.95, m.evaluaciones / 3600)); });
   });
   function valorTxt(k, v) {
@@ -830,16 +838,16 @@
     var f = S.ajuste.medida === "cm" ? 100 / S.rhoDep : S.ajuste.medida === "mm" ? 1000 / S.rhoDep : 1;
     var u = { cm: "cm", mm: "mm", kgm2: "kg/m²" }[S.ajuste.medida];
     GR.ajuste($("g-ajuste"), DATOS.map(function (q) { return q.obs * f; }), AJ.calc.map(function (c) { return c * f; }), DATOS.map(function (q) { return q.nombre; }), u);
-    $("d-usar").addEventListener("click", function () {
+    $("d-usar").addEventListener("click", function () { usarAjuste(); abrir("escenario"); nota("El escenario usa ahora los valores ajustados."); });
+  }
+  function usarAjuste() {
       ["M", "H", "phiMed", "phiSig", "K", "FTT", "alfa", "beta"].forEach(function (k) { if (S.ajuste.libres.indexOf(k) >= 0) S[k] = +(+AJ.p[k]).toPrecision(4); });
       if (S.ajuste.libres.indexOf("M") >= 0) S.modo = "masa";
       if (S.ajuste.libres.indexOf("vFactor") >= 0 || S.ajuste.libres.indexOf("dDir") >= 0) {
         S.viento = S.viento.map(function (w) { return { z: w.z, v: +(w.v * AJ.vFactor).toFixed(2), dir: ((w.dir + AJ.dDir) % 360 + 360) % 360 }; });
         S.vientoFuente = "";
       }
-      S.ejemplo = ""; llenar(); recalcular(true); abrir("escenario");
-      nota("El escenario usa ahora los valores ajustados.");
-    });
+      S.ejemplo = ""; S.puesto.masa = S.puesto.H = S.puesto.grano = S.puesto.viento = 1; S.ajustado = true; llenar(); recalcular(true);
   }
   function AJUSTE_LIMITE(k, v) {
     var a = MO.AJUSTABLES[k], lo = a.min === null ? S.zv + 500 : a.min, hi = a.max;
@@ -857,8 +865,23 @@
     });
   });
   $("i-borrar").addEventListener("click", function () {
-    S = inicial(); aplicarEjemplo("reventador2002"); nota("Se volvió al ejemplo inicial.");
+    S = inicial(); DATOS = AJ = null; $("d-resultado").innerHTML = "<p class='nota'>Aún no hay ajuste.</p>"; $("g-ajuste").innerHTML = $("d-estado").textContent = ""; pintarDatos();
+    llenar(); poblados(); recalcular(true); try { localStorage.removeItem(CLAVE); } catch (e) { /* nada */ } Marco.borrar(); nota("Datos borrados.");
   });
+
+  // ---------------------------------------------------------------- lo que usan las fichas y el informe
+  window.Ceniza = {
+    estado: function () { return S; }, abrirPanel: abrir, volcanes: function () { return VOLCANES; }, EJEMPLOS: EJEMPLOS, params: params, perfil: perfil, malla: function () { return MALLA; }, calculando: function () { return calculando || !MALLA; }, masa: masaEfectiva, mm: aMm, espesorTxt: espesorTxt, cargaTxt: cargaTxt, cient: cient, diametroTxt: diametroTxt, duracionTxt: duracionTxt, rumboTxt: rumboTxt,
+    area: areaSobre, alcance: alcance, cargas: cargasSitios, proyeccion: proyeccion, distancia: function (s) { return G.rumboDistancia(S.lon, S.lat, s.lon, s.lat); }, mc: function () { return MC; }, corriendo: function () { return $("u-correr").disabled; }, incertidumbre: function () { $("u-correr").click(); Marco.refrescar(); },
+    avisos: function () { return Array.from($("r-avisos").querySelectorAll(".aviso")).map(function (p) { return p.textContent; }); },
+    // Cambia el escenario, anota qué puso la persona y vuelve a calcular.
+    cambiar: function (que, hacer) { hacer(S); S.puesto[que] = 1; S.ejemplo = ""; if (S.H <= S.zv + 500) S.H = S.zv + 1000; if (que === "viento") S.vientoFuente = ""; llenar(); recalcular(); },
+    elegirVolcan: function (n) { $("v-volcan").value = n; $("v-volcan").dispatchEvent(new Event("change")); }, traerViento: function () { var d = new Date(); d.setUTCMinutes(0, 0, 0); $("w-fecha").value = d.toISOString().slice(0, 13) + ":00"; $("w-traer").click(); },
+    sitio: function (s) { if (typeof s === "number") S.sel = s; else { S.sitios.push({ nombre: s.nombre, lat: s.lat, lon: s.lon, z: S.zp }); S.sel = S.sitios.length - 1; MC = null; } S.puesto.sitio = 1; pintarSitios(); tablaSitios(); guardar(); },
+    datos: function () { return DATOS; }, medidas: function (t) { S.ajuste.texto = t.slice(0, 200000); llenarAjuste(); guardar(); AJ = null; if (t.trim()) $("d-leer").click(); else DATOS = null; $("d-estado").textContent = t.trim() ? $("d-estado").textContent : ""; }, leido: function () { return $("d-estado").textContent; },
+    opcion: function (k, v) { S.ajuste[k] = v; llenarAjuste(); guardar(); AJ = null; if (S.ajuste.texto.trim()) $("d-leer").click(); }, ajustar: function () { if (!DATOS || DATOS.length < 3) return "Hacen falta al menos 3 puntos."; if (S.ajuste.libres.length >= DATOS.length) S.ajuste.libres = S.ajuste.libres.slice(0, DATOS.length - 1); $("d-ajustar").click(); Marco.refrescar(); }, ajustando: function () { return $("d-ajustar").disabled; }, ajuste: function () { return AJ; }, usarAjuste: usarAjuste,
+    extension: function (v) { S.ext = +v; $("m-ext").value = v; recalcular(); }, abrirCaso: aplicarEjemplo, ejemplo: function () { aplicarEjemplo("tungurahua2006"); }
+  };
   $("i-csv").addEventListener("click", function () {
     if (!MALLA) return;
     var m = MALLA.malla, P = proyeccion(), filas = ["longitud,latitud,carga_kg_m2,espesor_mm"];
@@ -909,7 +932,8 @@
 
   // ---------------------------------------------------------------- inicio
   var origen = cargarEstado();
-  iniciarMapa();
+  if (origen === "enlace") { guardar(); history.replaceState(null, "", location.pathname + location.search + "#escenario"); }
+  if (S.ajuste.texto.trim()) DATOS = leerDatos().puntos;
   Promise.all([
     fetch("data/volcanes.json").then(function (r) { return r.json(); }).catch(function () { return { volcanes: [] }; }),
     fetch("data/poblados.json").then(function (r) { return r.json(); }).catch(function () { return { poblados: [] }; })
@@ -919,9 +943,8 @@
     $("v-volcan").innerHTML = "<option value=''>Otro (coordenadas propias)</option>" + VOLCANES.map(function (v) {
       return "<option value='" + esc(v.nombre) + "'>" + esc(v.nombre) + " (" + v.cota + " m)</option>";
     }).join("");
-    if (!origen) aplicarEjemplo("reventador2002");
+    if (!origen) { llenar(); poblados(); recalcular(true); }
     else { llenar(); recalcular(true); if (origen === "enlace") nota("Se cargó el escenario del enlace."); }
-    var hash = location.hash.replace("#", "");
-    if (["sitios", "ajuste", "metodologia"].indexOf(hash) >= 0) abrir(hash);
+    Marco.refrescar();
   });
 })();

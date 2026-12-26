@@ -40,6 +40,21 @@ REF.escenarios.forEach(function (e) {
   ok(m < 1e-12, "carga rápida igual a la directa (" + m + ")");
 })();
 
+// ---------------------------------------------------------------- 2b. El recuadro automático contiene todo lo que supera el corte
+(function () {
+  [["Tungurahua 2006", { zv: 5023, H: 22000, M: 5e10, phiMed: 1, phiSig: 2, K: 1000, FTT: 3600, alfa: 3, beta: 2 }, [{ z: 0, v: 15, dir: 270 }, { z: 25000, v: 15, dir: 270 }], 2600, 2e5],
+   ["Pululahua", { zv: 3356, H: 25000, M: 1.8e11, phiMed: -1.3, phiSig: 1.8, K: 1e5, FTT: 2000, alfa: 2, beta: 2 }, [{ z: 0, v: 2, dir: 225 }, { z: 30000, v: 2, dir: 225 }], 2500, 1e5]].forEach(function (c) {
+    var p = Object.assign({ phiMin: -6, phiMax: 10, C: 0.04, rhoLit: 2600, rhoPum: 1000, nCol: 30, nPart: 30 }, c[1]), Tab = T.preparar(p, c[2]);
+    function area(lim, n) { var m = MO.malla(Tab, lim, n, n, c[3]), k = 0, b = 0; m.v.forEach(function (v, i) { var x = i % n, y = Math.floor(i / n); if (v >= 1) k++; if (!x || !y || x === n - 1 || y === n - 1) b = Math.max(b, v); }); return { a: k * m.de * m.dn / 1e6, borde: b }; }
+    var todo = area({ nMin: -c[4], nMax: c[4], eMin: -c[4], eMax: c[4] }, 241);
+    [1, 0.1].forEach(function (corte) {
+      var r = area(MO.limitesAuto(Tab, c[3], corte, 750), 121);
+      ok(r.borde <= corte * 1.02, c[0] + ": en el borde del recuadro la carga ya bajó de " + corte + " kg/m² (" + r.borde + ")");
+      rel(r.a, todo.a, 0.02, c[0] + ": el área con 1 mm no depende del recuadro");
+    });
+  });
+})();
+
 // ---------------------------------------------------------------- 3. Normalización y conservación de la masa
 (function () {
   var p = { zv: 3000, H: 12000, alfa: 2.5, beta: 1.5, M: 1e9, phiMin: -5, phiMax: 2, phiMed: -1, phiSig: 1.2, C: 0.04, K: 300, FTT: 1e6,

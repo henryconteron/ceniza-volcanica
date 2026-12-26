@@ -3,33 +3,27 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.tile.opentopomap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://nominatim.openstreetmap.org https://api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Estima el espesor y la carga de ceniza volcánica en cada sitio a partir de la altura de la columna, la masa, el tamaño de grano y el viento, con un modelo de advección-difusión tipo Tephra2. Incertidumbre por Monte Carlo y ajuste a datos de campo. No es un pronóstico oficial.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23bfe3f7'/%3E%3Cpath d='M34 28C20 28 16 16 26 12c4-9 20-7 21 1 12 0 12 13 2 15-4 2-10 1-15 0z' fill='%238d8596' stroke='%231c1a3a' stroke-width='3'/%3E%3Cpath d='M4 58L26 28h12l22 30q-2 6-10 6H14Q6 64 4 58Z' fill='%23a5562f' stroke='%231c1a3a' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
   <title>Caída de ceniza volcánica</title>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="css/estilo.css">
+  <link rel="preload" href="vendor/letras/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/estilo.css?v=4e2eef55">
 </head>
-<body>
+<body data-vista="inicio">
   <header class="cabecera">
     <div class="contenedor cab-fila">
-      <svg class="logo" viewBox="0 0 64 48" aria-hidden="true">
-        <path class="l-c2" d="M6 46 L26 20 H34 L58 46 Z"/>
-        <path class="l-pluma" d="M30 20 C 28 12, 34 8, 40 9 C 46 4, 56 8, 54 14 C 60 16, 58 22, 52 22 C 50 26, 42 25, 40 22" fill="none"/>
-        <path class="l-ceniza" d="M44 26 l-2 5 M50 25 l-2 6 M56 24 l-2 5" fill="none"/>
-      </svg>
-      <div class="cab-texto">
-        <h1>Caída de ceniza volcánica</h1>
-        <p class="sub">Con la altura de la columna, la masa emitida, el tamaño de grano y el viento, estima cuánta ceniza cae en cada sitio, con un modelo de advección y difusión tipo Tephra2.</p>
-      </div>
+      <h1>Ceniza volcánica</h1>
       <details class="menu-informe">
-        <summary>Compartir y datos</summary>
+        <summary>Guardar</summary>
         <div class="menu">
           <button id="i-enlace" type="button">Copiar enlace con el escenario</button>
-          <button id="i-svg" type="button">Descargar figura (SVG)</button>
-          <button id="i-png" type="button">Descargar figura (PNG)</button>
-          <button id="i-geojson" type="button">Descargar isopacas (GeoJSON)</button>
-          <button id="i-csv" type="button">Descargar la malla (CSV)</button>
-          <button id="i-sitios" type="button">Descargar los sitios (CSV)</button>
-          <button id="i-borrar" type="button" class="peligro">Volver al ejemplo inicial</button>
+          <button id="i-svg" type="button">Figura (SVG)</button>
+          <button id="i-png" type="button">Figura (PNG)</button>
+          <button id="i-geojson" type="button">Isopacas (GeoJSON)</button>
+          <button id="i-csv" type="button">Malla (CSV)</button>
+          <button id="i-sitios" type="button">Sitios (CSV)</button>
+          <button id="i-borrar" type="button" class="peligro">Borrar datos</button>
           <p class="menu-nota">El escenario se guarda en este navegador.</p>
         </div>
       </details>
@@ -40,19 +34,22 @@
     </div>
   </header>
 
-  <nav class="pestanas" role="tablist" aria-label="Secciones">
+  <nav class="pestanas" role="tablist" aria-label="Secciones completas">
     <div class="contenedor">
-      <button role="tab" data-panel="escenario" class="activa" aria-selected="true">Escenario</button>
-      <button role="tab" data-panel="sitios" aria-selected="false">Sitios e incertidumbre</button>
-      <button role="tab" data-panel="ajuste" aria-selected="false">Ajustar a datos de campo</button>
-      <button role="tab" data-panel="metodologia" aria-selected="false">Metodología</button>
+      <button role="tab" id="tab-volcan" aria-controls="volcan" data-panel="volcan" class="activa" aria-selected="true">El volcán</button>
+      <button role="tab" id="tab-erupcion" aria-controls="erupcion" data-panel="erupcion" aria-selected="false">La erupción</button>
+      <button role="tab" id="tab-viento" aria-controls="viento" data-panel="viento" aria-selected="false">El viento</button>
+      <button role="tab" id="tab-escenario" aria-controls="escenario" data-panel="escenario" aria-selected="false">La ceniza</button>
+      <button role="tab" id="tab-sitios" aria-controls="sitios" data-panel="sitios" aria-selected="false">Tu sitio</button>
+      <button role="tab" id="tab-ajuste" aria-controls="ajuste" data-panel="ajuste" aria-selected="false">Lo medido</button>
+      <button role="tab" id="tab-metodologia" aria-controls="metodologia" data-panel="metodologia" aria-selected="false">Cómo se calcula</button>
     </div>
   </nav>
 
   <main class="contenedor">
 
-    <!-- ================= ESCENARIO ================= -->
-    <section id="escenario" class="panel activo" role="tabpanel">
+    <!-- ================= EL VOLCÁN ================= -->
+    <section id="volcan" class="panel activo" role="tabpanel">
       <div class="dos-col">
         <div class="col-datos">
           <div class="tarjeta">
@@ -79,8 +76,20 @@
                 <span class="con-unidad" data-u="m"><input type="number" id="v-zv" min="0" max="7000" step="10"></span></label>
             </div>
             <div class="acciones"><button class="boton suave mini" id="v-mover" type="button">Ubicar el centro de emisión en el mapa</button></div>
+          </div>
+        </div>
+        <div class="col-res con-res">
+          <div class="tarjeta"><h2>De dónde salen los datos</h2><p class="nota">Posición y cota de cada volcán: Global Volcanism Program, Smithsonian Institution. Si pones otra posición, revisa también la cota.</p></div>
+        </div>
+      </div>
+    </section>
 
-            <h3>Erupción</h3>
+    <!-- ================= LA ERUPCIÓN ================= -->
+    <section id="erupcion" class="panel" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos">
+          <div class="tarjeta">
+            <h2>Erupción</h2>
             <div class="rejilla-entradas">
               <label class="campo">Altura de la columna (sobre el nivel del mar)
                 <span class="con-unidad" data-u="m"><input type="number" id="e-H" min="500" max="50000" step="100"></span></label>
@@ -97,7 +106,6 @@
               <label class="campo oculto" id="c-dur">Duración de la fase sostenida
                 <span class="con-unidad" data-u="min"><input type="number" id="e-dur" min="1" step="1"></span></label>
             </div>
-            <div class="cifras" id="e-cifras"></div>
 
             <h3>Tamaño de grano total</h3>
             <div class="rejilla-entradas">
@@ -107,37 +115,6 @@
                 <span class="con-unidad" data-u="φ"><input type="number" id="g-sig" min="0.3" max="5" step="0.1"></span></label>
             </div>
             <p class="nota" id="g-nota"></p>
-
-            <h3>Viento</h3>
-            <div class="rejilla-entradas">
-              <label class="campo">Cómo dar la dirección
-                <select id="w-conv">
-                  <option value="hacia">Hacia donde va la ceniza</option>
-                  <option value="desde">De donde viene el viento (meteorológica)</option>
-                </select></label>
-            </div>
-            <div class="tabla-viento">
-              <table class="tabla" id="w-tabla">
-                <thead><tr><th class="num">Altura (m s.n.m.)</th><th class="num">Rapidez (m/s)</th><th class="num">Dirección (°)</th><th></th></tr></thead>
-                <tbody></tbody>
-              </table>
-            </div>
-            <div class="acciones">
-              <button class="boton suave mini" id="w-agregar" type="button">Agregar nivel</button>
-              <button class="boton suave mini" id="w-uniforme" type="button">Viento uniforme</button>
-            </div>
-            <details class="desplegable" id="w-pronostico">
-              <summary>Usar el viento de un modelo meteorológico</summary>
-              <p class="nota">Trae el perfil de viento sobre el volcán del modelo GFS de la NOAA a través de <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (datos bajo <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>), en los niveles de presión de 1000 a 10 hPa. Sirve para un pronóstico de los próximos días o para los últimos días; es un modelo y puede diferir del viento real.</p>
-              <div class="rejilla-entradas">
-                <label class="campo">Fecha y hora (UTC)
-                  <input type="datetime-local" id="w-fecha" step="3600"></label>
-              </div>
-              <div class="acciones"><button class="boton mini" id="w-traer" type="button">Traer el viento</button></div>
-              <p class="nota" id="w-estado"></p>
-            </details>
-            <div class="grafico-cont" id="g-viento"></div>
-
             <details class="desplegable" id="o-avanzado">
               <summary>Parámetros del modelo</summary>
               <div class="rejilla-entradas">
@@ -170,7 +147,64 @@
             </details>
           </div>
         </div>
+        <div class="col-res con-res">
+          <div class="tarjeta"><h2>Lo que resulta</h2><div class="cifras" id="e-cifras"></div></div>
+        </div>
+      </div>
+    </section>
 
+    <!-- ================= EL VIENTO ================= -->
+    <section id="viento" class="panel" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos">
+          <div class="tarjeta">
+            <h2>Viento</h2>
+            <div class="rejilla-entradas">
+              <label class="campo">Cómo dar la dirección
+                <select id="w-conv">
+                  <option value="hacia">Hacia donde va la ceniza</option>
+                  <option value="desde">De donde viene el viento (meteorológica)</option>
+                </select></label>
+            </div>
+            <div class="tabla-viento">
+              <table class="tabla" id="w-tabla">
+                <thead><tr><th class="num">Altura (m s.n.m.)</th><th class="num">Rapidez (m/s)</th><th class="num">Dirección (°)</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="acciones">
+              <button class="boton suave mini" id="w-agregar" type="button">Agregar nivel</button>
+              <button class="boton suave mini" id="w-uniforme" type="button">Viento uniforme</button>
+            </div>
+            <details class="desplegable" id="w-pronostico">
+              <summary>Usar el viento de un modelo meteorológico</summary>
+              <p class="nota">Trae el perfil de viento sobre el volcán del modelo GFS de la NOAA a través de <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (datos bajo <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>), en los niveles de presión de 1000 a 10 hPa. Sirve para un pronóstico de los próximos días o para los últimos días; es un modelo y puede diferir del viento real.</p>
+              <div class="rejilla-entradas">
+                <label class="campo">Fecha y hora (UTC)
+                  <input type="datetime-local" id="w-fecha" step="3600"></label>
+              </div>
+              <div class="acciones"><button class="boton mini" id="w-traer" type="button">Traer el viento</button></div>
+              <p class="nota" id="w-estado"></p>
+            </details>
+          </div>
+        </div>
+        <div class="col-res con-res">
+          <div class="tarjeta"><h2>Perfil del viento</h2><div class="grafico-cont" id="g-viento"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= LA CENIZA ================= -->
+    <section id="escenario" class="panel" role="tabpanel">
+      <div class="dos-col">
+        <div class="col-datos">
+          <div class="tarjeta">
+            <div class="tit-tarjeta"><h2>Resultados</h2></div>
+            <div class="cifras" id="r-cifras"></div>
+            <div id="r-avisos"></div>
+            <div id="r-punto"></div>
+          </div>
+        </div>
         <div class="col-res con-res">
           <div class="tarjeta">
             <div class="mapa-cont"><div id="mapa" role="application" aria-label="Mapa de caída de ceniza"></div></div>
@@ -192,12 +226,6 @@
             </div>
             <p class="nota" id="m-nota">Toca el mapa para ver la ceniza en ese punto.</p>
           </div>
-          <div class="tarjeta">
-            <div class="tit-tarjeta"><h2>Resultados</h2></div>
-            <div class="cifras" id="r-cifras"></div>
-            <div id="r-avisos"></div>
-            <div id="r-punto"></div>
-          </div>
         </div>
       </div>
     </section>
@@ -208,7 +236,7 @@
         <div class="col-datos">
           <div class="tarjeta">
             <div class="tit-tarjeta"><h2>Sitios</h2></div>
-            <p class="nota">Los poblados de la lista son los de Natural Earth (dominio público) dentro del mapa. Puedes buscar otro por nombre, tocar el mapa en la pestaña Escenario con «Agregar sitio» o pegar una lista.</p>
+            <p class="nota">Los poblados de la lista son los de Natural Earth (dominio público) dentro del mapa. Puedes buscar otro por nombre, tocar el mapa de La ceniza con «Agregar sitio» o pegar una lista.</p>
             <div class="fila">
               <label class="campo ancho">Buscar un lugar en Ecuador
                 <input type="text" id="s-buscar" placeholder="Por ejemplo: Baños de Agua Santa"></label>
@@ -334,22 +362,24 @@
   </main>
 
   <footer class="contenedor pie-pagina">
-    <p>Código abierto bajo licencia MIT · <a href="https://github.com/henryconteron/ceniza-volcanica">Repositorio en GitHub</a> · Ver también el <a href="https://henryconteron.github.io/escenario-sismico/">escenario sísmico</a>, la <a href="https://henryconteron.github.io/okada-deformacion/">deformación cosísmica</a> y el <a href="https://henryconteron.github.io/mapa-sismos/">mapa de sismos</a></p>
+    <p>Código abierto bajo licencia MIT. <a href="https://github.com/henryconteron/ceniza-volcanica">Repositorio en GitHub</a>. Ver también el <a href="https://henryconteron.github.io/escenario-sismico/">escenario sísmico</a>, la <a href="https://henryconteron.github.io/okada-deformacion/">deformación cosísmica</a> y el <a href="https://henryconteron.github.io/mapa-sismos/">mapa de sismos</a></p>
     <p>Volcanes: Global Volcanism Program, Smithsonian Institution. Poblados: Natural Earth. Modelo académico de primer orden; no reemplaza la información oficial del IG-EPN.</p>
   </footer>
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/katex/katex.min.js"></script>
-  <script src="vendor/nucleo/nucleo.js"></script>
-  <script src="js/tephra.js"></script>
-  <script src="js/geo.js"></script>
-  <script src="js/modelo.js"></script>
-  <script src="js/utm.js"></script>
-  <script src="js/lectura.js"></script>
-  <script src="js/meteo.js"></script>
-  <script src="js/colores.js"></script>
-  <script src="js/graficos.js"></script>
-  <script src="js/figura.js"></script>
-  <script src="js/metodologia.js"></script>
-  <script src="js/app.js"></script>
+  <script src="vendor/nucleo/nucleo.js?v=4e2eef55"></script>
+  <script src="js/tephra.js?v=4e2eef55"></script>
+  <script src="js/geo.js?v=4e2eef55"></script>
+  <script src="js/modelo.js?v=4e2eef55"></script>
+  <script src="js/utm.js?v=4e2eef55"></script>
+  <script src="js/lectura.js?v=4e2eef55"></script>
+  <script src="js/meteo.js?v=4e2eef55"></script>
+  <script src="js/colores.js?v=4e2eef55"></script>
+  <script src="js/graficos.js?v=4e2eef55"></script>
+  <script src="js/figura.js?v=4e2eef55"></script>
+  <script src="js/metodologia.js?v=4e2eef55"></script>
+  <script src="js/marco.js?v=4e2eef55"></script>
+  <script src="js/app.js?v=4e2eef55"></script>
+  <script src="js/fichas.js?v=4e2eef55"></script>
 </body></html>

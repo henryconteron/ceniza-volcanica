@@ -6,6 +6,12 @@ Página: https://henryconteron.github.io/ceniza-volcanica/
 
 **No es un pronóstico oficial.** Es un modelo académico. En Ecuador, el pronóstico y el monitoreo oficiales de caída de ceniza son del [IG-EPN](https://www.igepn.edu.ec/).
 
+## Fichas e informe
+
+El inicio tiene seis fichas: el volcán, la erupción, el viento, la ceniza, tu sitio y lo medido. Cada una hace una pregunta y responde al momento, con un dibujo que sale del cálculo. El escenario empieza con valores redondos de partida; el informe dice cuáles no cambiaste. **Más detalle** abre la misma parte en las secciones completas, que siguen el mismo orden y colores, y **Menos detalle** regresa.
+
+El informe se arma con lo que haya, incluso un solo dato, y sale en PDF o como texto. El nombre del estudio, el sitio, el autor y las notas se guardan en el navegador y no van en los enlaces.
+
 ## Qué hace
 
 - Carga (kg/m²) y espesor de tefra con el modelo de Suzuki (1983) en la forma de Tephra2 (Bonadonna et al., 2005; Connor y Connor, 2006): columna con liberación de masa en forma de distribución beta, tamaño de grano normal en φ, velocidad de caída según el número de Reynolds, viento que cambia con la altura y difusión lineal o de ley de potencia.
@@ -17,7 +23,7 @@ Página: https://henryconteron.github.io/ceniza-volcanica/
 - Figura en SVG o PNG, isopacas en GeoJSON, malla y sitios en CSV, y enlace para compartir el escenario.
 - Volcanes del Ecuador continental del Global Volcanism Program y ejemplos de Reventador 2002, Tungurahua 2006 y Pululahua.
 
-La pestaña **Metodología** tiene todas las ecuaciones, la verificación, la comparación con erupciones ecuatorianas y las referencias con DOI.
+**Cómo se calcula** tiene todas las ecuaciones, la verificación, la comparación con erupciones ecuatorianas y las referencias con DOI.
 
 ## Verificación
 
@@ -25,7 +31,7 @@ La pestaña **Metodología** tiene todas las ecuaciones, la verificación, la co
 node tests/pruebas.js
 ```
 
-439 pruebas, entre ellas:
+466 pruebas, entre ellas:
 
 - La carga en 366 puntos de 6 escenarios comparada con el programa Tephra2 original compilado desde su fuente: diferencia relativa máxima de 8 × 10⁻⁹, y el reparto por tamaño de grano también coincide. Los valores están en `tests/referencias.json`; `tests/generar_referencias.js` dice cómo regenerarlos.
 - Conservación de la masa, simetría sin viento, linealidad, fórmulas de velocidad terminal, interpolación del viento, isolíneas, relación de Mastin, Monte Carlo, ajuste a datos sintéticos, UTM comparado con PROJ y lectura del viento de Open-Meteo.
@@ -43,18 +49,21 @@ index.html               página
 js/tephra.js             modelo de caída de tefra
 js/modelo.js             malla, isolíneas, Monte Carlo, ajuste y Mastin
 js/app.js                interfaz y mapa
+js/fichas.js             preguntas, dibujos e informe
+js/marco.js              inicio, fichas e informe: piezas comunes con mis otras herramientas
 js/trabajador.js         cálculos largos fuera de la página
 js/geo.js, js/utm.js     proyección local y UTM
 js/meteo.js              viento de Open-Meteo
 js/graficos.js           gráficos SVG
 js/figura.js             figura para descargar
 js/colores.js            escalas de color
-js/metodologia.js        pestaña de metodología
+js/metodologia.js        metodología
 data/volcanes.json       volcanes del Ecuador continental (GVP)
 data/poblados.json       poblados del Ecuador (Natural Earth)
 vendor/katex/            KaTeX para las ecuaciones (MIT)
 vendor/nucleo/           geo-nucleo, funciones comunes con mis otras herramientas (MIT; no se edita aquí)
 tests/                   pruebas y validación
+vendor/letras/           Fredoka y Nunito Sans (SIL OFL 1.1)
 ```
 
 ## Datos y licencias
@@ -64,6 +73,7 @@ tests/                   pruebas y validación
 - `data/poblados.json`: Natural Earth, de dominio público.
 - Viento y cotas a pedido: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), modelo GFS de la NOAA y Copernicus GLO-90. Búsqueda de lugares: Nominatim, datos de OpenStreetMap (ODbL).
 - Mapas base de OpenTopoMap, OpenStreetMap y Esri, con sus atribuciones. Leaflet (BSD-2) va incluido en `vendor/leaflet`.
+- Las letras Fredoka y Nunito Sans van en `vendor/letras/` con su licencia SIL OFL 1.1.
 
 ## Límites
 
@@ -71,4 +81,4 @@ Viento igual en todo el mapa y constante durante la erupción, columna vertical 
 
 ## Citar y cambios
 
-Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre todas las pestañas (necesita Node 22, sin instalar nada más).
+Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre pestañas, fichas e informe. Los `.js` y `.css` se piden con `?v=` y una huella de su contenido: después de cambiarlos, `node tests/version.cjs --poner` (necesita Node 22, sin instalar nada más).

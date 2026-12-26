@@ -39,6 +39,25 @@
     });
     var margen = 0.05 * Math.max(xmax - xmin, ymax - ymin, 2000);
     var l = { nMin: xmin - margen, nMax: xmax + margen, eMin: ymin - margen, eMax: ymax + margen, recortado: false };
+    // La suma de todas las parcelas llega más lejos que cada una por separado: se abre cada lado
+    // hasta que en ese borde la carga total baje del corte. Sin esto se cortaban el área y el alcance.
+    var P = T.precomputar(Tab, zp), t0 = maxKm ? maxKm * 1000 : 2e6, abrio = true, vueltas = 0;
+    function enBorde(lado) {
+      var mx = 0, ns = lado[0] === "n";
+      for (var i = 0; i <= 40; i++) {
+        var f = i / 40;
+        mx = Math.max(mx, ns ? T.cargaRapida(P, l[lado], l.eMin + f * (l.eMax - l.eMin)) : T.cargaRapida(P, l.nMin + f * (l.nMax - l.nMin), l[lado]));
+      }
+      return mx;
+    }
+    while (abrio && vueltas++ < 60) {
+      abrio = false;
+      ["nMin", "nMax", "eMin", "eMax"].forEach(function (lado) {
+        if (Math.abs(l[lado]) >= t0 || !(enBorde(lado) > cargaCorte)) return;
+        var paso = Math.max(1000, 0.12 * (lado[0] === "n" ? l.nMax - l.nMin : l.eMax - l.eMin));
+        l[lado] += lado.slice(1) === "Min" ? -paso : paso; abrio = true;
+      });
+    }
     if (maxKm) {
       var t = maxKm * 1000;
       ["nMin", "eMin"].forEach(function (k) { if (l[k] < -t) { l[k] = -t; l.recortado = true; } });

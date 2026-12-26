@@ -2,7 +2,7 @@
    Escrito desde las ecuaciones de Suzuki (1983), Bonadonna et al. (1998, 2005)
    y Connor y Connor (2006), siguiendo las mismas discretizaciones que el
    programa de código abierto Tephra2 (Bonadonna, Connor, Connor y Hincks),
-   para que los resultados sean comparables. La pestaña de metodología explica
+   para que los resultados sean comparables. La metodología explica
    cada paso y en qué difiere de lo impreso en los artículos.
 
    Coordenadas: x = norte, y = este, en metros, con el centro de emisión en (0, 0).
