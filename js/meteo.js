@@ -8,7 +8,8 @@
     var h = j.hourly || {}, out = [];
     NIVELES_HPA.forEach(function (p) {
       var z = (h["geopotential_height_" + p + "hPa"] || [])[0], v = (h["wind_speed_" + p + "hPa"] || [])[0], d = (h["wind_direction_" + p + "hPa"] || [])[0];
-      if (isFinite(z) && isFinite(v) && isFinite(d) && z !== null && v !== null && d !== null) out.push({ z: Math.round(z), v: v, dir: (d + 180) % 360 });
+      if (Number.isFinite(z) && Number.isFinite(v) && v >= 0 && Number.isFinite(d) && d >= 0 && d <= 360)
+        out.push({ z: Math.round(z), v: v, dir: (d + 180) % 360 });
     });
     return out.sort(function (a, b) { return a.z - b.z; });
   }

@@ -15,7 +15,7 @@ function rel(a, b, tol, msg) { ok(Math.abs(a - b) <= tol * Math.abs(b), msg + " 
 // ---------------------------------------------------------------- 1. Tephra2 original
 var resumen1 = [];
 REF.escenarios.forEach(function (e) {
-  var Tab = T.preparar(e.p, e.viento), cmax = 0, maxr = 0, maxp = 0;
+  var Tab = T.preparar(e.p, e.viento, true), cmax = 0, maxr = 0, maxp = 0;
   e.puntos.forEach(function (q) { cmax = Math.max(cmax, q.carga); });
   e.puntos.forEach(function (q, k) {
     var por = new Array(e.p.nPart).fill(0), c = T.carga(Tab, q.n, q.e, q.z, por);
@@ -200,6 +200,23 @@ REF.escenarios.forEach(function (e) {
     ok(Math.abs(u.E - r[3]) < 0.01 && Math.abs(N - r[4]) < 0.01, "geográficas a UTM en " + r[0] + ", " + r[1]);
   });
   ok(U.zona(-78.5) === 17 && U.zona(-77.9) === 18, "zonas UTM del Ecuador continental");
+  ok(U.zona(180) === 60 && U.zona(-180) === 1, "límites de zona UTM en el antimeridiano");
+  var G = require(path.join(__dirname, "../js/geo.js"));
+  var arco = 6378.137 * Math.PI / 900;
+  [1, -1].forEach(function (signo) {
+    var a = 179.9 * signo, b = -a, rd = G.rumboDistancia(a, 0, b, 0);
+    cerca(G.Proyeccion(a, 0).aKm(b, 0)[0], signo * arco, 1e-8, "este local por el camino corto");
+    cerca(rd.d, arco, 1e-8, "distancia al cruzar 180 grados");
+    ok(rd.az === (signo === 1 ? 90 : 270), "rumbo a través del antimeridiano");
+    var z = U.zona(a), este = signo === 1 ? 845121.9459099497 : 154878.05409005034;
+    cerca(U.aUTM(0, b, z).E, este, 0.01, "zona del volcán prolongada sobre 180 grados");
+    cerca(U.aGeo(este, 0, z, false)[1], b, 1e-7, "longitud UTM al otro lado del meridiano");
+    var t = G.tramosGeoJSON([[0, 179 * signo], [2, 181 * signo]]);
+    ok(t.length === 2 && t[0][1][0] === signo * 180 && t[1][0][0] === -signo * 180 &&
+       t[0][1][1] === 1 && t[1][0][1] === 1, "isopaca cortada con latitud interpolada");
+  });
+  ok(G.rumboDistancia(-180, 0, 180, 0).d === 0, "las dos escrituras del antimeridiano coinciden");
+  ok(G.tramosGeoJSON([[0, 179], [1, 180], [2, 181]]).every(function (l) { return l.length === 2; }), "corte justo en un vértice");
 })();
 
 // ---------------------------------------------------------------- 11. Viento de Open-Meteo
@@ -226,6 +243,37 @@ REF.escenarios.forEach(function (e) {
     .forEach(function (c) { ok(sit(c[0]) === c[1], "sitio «" + c[0] + "»: " + sit(c[0])); });
   ok(sit("A; 10; 200") === "malas 1" && sit("nombre; lat; lon") === "malas 1", "sitio fuera de rango o encabezado");
   ok(LE.avisoMalas([1, 2, 3, 4, 5, 6, 7]) === "; no entendí las líneas 1, 2, 3, 4, 5 y 2 más" && LE.avisoMalas([3]) === "; no entendí la línea 3" && LE.avisoMalas([]) === "", "aviso de líneas");
+})();
+
+// Regresiones de la página. Aquí se usa el extremo corregido de la beta.
+(function () {
+  var L = require("../js/lectura.js"), C = require("../js/colores.js");
+  var p = { zv: 0, H: 10000, M: 1e10, alfa: 3, beta: 2, phiMin: -6, phiMax: 10, phiMed: 2, phiSig: 2,
+    C: 0.04, K: 1000, FTT: 3600, rhoLit: 2600, rhoPum: 1000, nCol: 50, nPart: 50 };
+  var w = [{ z: 0, v: 10, dir: 270 }], t = T.preparar(p, w);
+  var casi = T.preparar(Object.assign({}, p, { zv: 1e-7 }), w);
+  rel(T.carga(t, 0, -20000, 0), T.carga(casi, 0, -20000, 1e-7), 1e-7, "continuidad a cota cero");
+  ok(T.centroDeMasa(t, 0).every(function (q) { return Number.isFinite(q.x + q.y); }), "centros a cota cero");
+  [30, 50, 75, 100].forEach(function (n) {
+    var filas = T.preparar(Object.assign({}, p, { nCol: n, beta: 0.5 }), w).filas[20].col;
+    function peso(x) { return x * x / Math.sqrt(1 - x); }
+    rel(filas[n - 1].m / filas[n - 2].m, peso(0.999) / peso((n - 1) / n), 1e-10, "beta en el tope con " + n + " pasos");
+  });
+  Object.assign(p, { zv: 3500, H: 17000, phiMed: 5, phiSig: 0.5, M: 1e11 });
+  t = T.preparar(p, [{ z: 0, v: 50, dir: 270 }]);
+  var l = MO.limitesAuto(t, 3500, 0.1, 750);
+  ok(T.carga(t, 0, -158000, 3500) > 0.1 && l.eMin < -158000, "lóbulo separado del centro");
+  t = T.preparar(Object.assign({}, p, { M: 1e13, K: 0.1 }), [{ z: 0, v: 0, dir: 270 }]);
+  l = MO.limitesAuto(t, 3500, 0.1, 750);
+  // Referencia por cuadratura independiente de cada eje, 500 puntos medios en [-8, 8] o menos.
+  cerca(MO.masaEnRectangulo(t, 3500, l) / 1e13, 0.7194801, 1e-5, "masa en el recuadro sin doble conteo del pico");
+  ok(MO.medidas([2, 2, 2], [1, 2, 2]).r2 === null, "R² sin varianza");
+  ok(C.etiqueta(1.5, "kg/m²") === "1.5 kg/m²", "carga de la isopaca sin redondeo a enteros");
+  ["\t1\t2\t3", "1,2,3,4", "-0.510,-78.567,2,5", "1;2;1.200", "1;2;1."].forEach(function (s) {
+    ok(L.medidas(s).malas[0] === 1, "medidas ambiguas o incompletas " + s);
+  });
+  ok(L.sitios("\t1\t2\t3").sitios[0].lat === 1 && L.sitios("Lugar,-0,5").malas[0] === 1, "sitios sin desplazamiento");
+  ok(ME.perfilOpenMeteo({ hourly: { geopotential_height_500hPa: [5500], wind_speed_500hPa: [10], wind_direction_500hPa: ["90"] } }).length === 0, "dirección con tipo incorrecto");
 })();
 
 console.log(resumen1.join("\n"));

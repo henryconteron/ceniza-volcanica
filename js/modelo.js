@@ -58,6 +58,33 @@
         l[lado] += lado.slice(1) === "Min" ? -paso : paso; abrio = true;
       });
     }
+    // Puede haber lóbulos separados del cráter. En cada rectángulo, la suma de los
+    // máximos individuales (punto más próximo a cada centro) acota la carga total.
+    // Solo subdividir las cajas exteriores que aún puedan superar el corte.
+    function cubrir(a, b, c, d) {
+      if (a >= b || c >= d || (a >= l.nMin && b <= l.nMax && c >= l.eMin && d <= l.eMax)) return;
+      var suma = 0;
+      for (var i = 0; i < P.n && suma < cargaCorte; i++) {
+        var x = Math.max(0, a - P.XC[i], P.XC[i] - b), y = Math.max(0, c - P.YC[i], P.YC[i] - d);
+        suma += P.A[i] * Math.exp(-(x * x + y * y) * P.IS[i]);
+      }
+      if (suma < cargaCorte) return;
+      var n = (a + b) / 2, e = (c + d) / 2;
+      if (Math.max(b - a, d - c) <= 500) {
+        l.nMin = Math.min(l.nMin, a); l.nMax = Math.max(l.nMax, b);
+        l.eMin = Math.min(l.eMin, c); l.eMax = Math.max(l.eMax, d);
+        if (maxKm && (a <= -t0 || c <= -t0 || b >= t0 || d >= t0)) l.recortado = true;
+      } else if (b - a >= d - c) {
+        cubrir(a, n, c, d); cubrir(n, b, c, d);
+      } else {
+        cubrir(a, b, c, e); cubrir(a, b, e, d);
+      }
+    }
+    if (cargaCorte > 0) {
+      var sur = Math.max(-t0, l.nMin), norte = Math.min(t0, l.nMax);
+      cubrir(-t0, sur, -t0, t0); cubrir(norte, t0, -t0, t0);
+      cubrir(sur, norte, -t0, l.eMin); cubrir(sur, norte, l.eMax, t0);
+    }
     if (maxKm) {
       var t = maxKm * 1000;
       ["nMin", "eMin"].forEach(function (k) { if (l[k] < -t) { l[k] = -t; l.recortado = true; } });
@@ -75,6 +102,30 @@
       for (var i = 0; i < nx; i++) v[j * nx + i] = T.cargaRapida(P, n, lim.eMin + i * de);
     }
     return { nx: nx, ny: ny, lim: lim, v: v, de: de, dn: dn };
+  }
+
+  // Integral separable de m/(πS) exp(−r²/S) sobre el rectángulo. La regla
+  // del trapecio en una malla gruesa puede sobrerrepresentar un pico estrecho.
+  // erf(x) = 2 exp(−x²) / √π · [x + 2x³/3 + 4x⁵/(3·5) + …].
+  function erf(x) {
+    if (Math.abs(x) >= 6) return Math.sign(x);
+    var term = x, suma = x;
+    for (var k = 1; k < 140; k++) {
+      term *= 2 * x * x / (2 * k + 1);
+      suma += term;
+      if (Math.abs(term) <= 1e-16 * Math.abs(suma)) break;
+    }
+    return 2 * Math.exp(-x * x) * suma / Math.sqrt(Math.PI);
+  }
+  function masaEnRectangulo(Tab, zp, l) {
+    var P = T.precomputar(Tab, zp), total = 0;
+    for (var i = 0; i < P.n; i++) {
+      var k = Math.sqrt(P.IS[i]), x = P.XC[i], y = P.YC[i];
+      var n = erf((l.nMax - x) * k) - erf((l.nMin - x) * k);
+      var e = erf((l.eMax - y) * k) - erf((l.eMin - y) * k);
+      total += P.A[i] * Math.PI / P.IS[i] * Math.max(0, n) * Math.max(0, e) / 4;
+    }
+    return total;
   }
 
   /* Masa dentro de la malla (regla del trapecio), para comprobar la conservación. */
@@ -223,7 +274,7 @@
     }
     mo /= n;
     for (i = 0; i < n; i++) so += (obs[i] - mo) * (obs[i] - mo);
-    return { chi2: chi, rmse: Math.sqrt(se / n), rmsLog: Math.sqrt(sl / n), r2: 1 - se / so };
+    return { chi2: chi, rmse: Math.sqrt(se / n), rmsLog: Math.sqrt(sl / n), r2: so > 0 ? 1 - se / so : null };
   }
 
   /* Nelder-Mead sin restricciones (Lagarias et al., 1998: coeficientes estándar 1, 2, 0.5, 0.5). */
@@ -326,7 +377,7 @@
 
   var api = {
     RHO_DRE: RHO_DRE, caudalMastin: caudalMastin, alturaMastin: alturaMastin, masaMastin: masaMastin,
-    azar: azar, limitesAuto: limitesAuto, malla: malla, masaEnMalla: masaEnMalla,
+    azar: azar, limitesAuto: limitesAuto, malla: malla, masaEnMalla: masaEnMalla, masaEnRectangulo: masaEnRectangulo,
     isolineas: isolineas, unirSegmentos: unirSegmentos, muestrear: muestrear, percentil: percentil,
     monteCarloSitios: monteCarloSitios, monteCarloMalla: monteCarloMalla,
     medidas: medidas, nelderMead: nelderMead, AJUSTABLES: AJUSTABLES, ajustar: ajustar

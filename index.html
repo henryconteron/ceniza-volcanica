@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="preload" href="vendor/letras/fredoka.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/estilo.css?v=4e2eef55">
+  <link rel="stylesheet" href="css/estilo.css?v=44b2d302">
 </head>
 <body data-vista="inicio">
   <header class="cabecera">
@@ -24,7 +24,7 @@
           <button id="i-csv" type="button">Malla (CSV)</button>
           <button id="i-sitios" type="button">Sitios (CSV)</button>
           <button id="i-borrar" type="button" class="peligro">Borrar datos</button>
-          <p class="menu-nota">El escenario se guarda en este navegador.</p>
+          <p class="menu-nota" id="persistencia">Se guarda en este navegador. El enlace incluye los sitios con sus coordenadas y las opciones del ajuste. Omite las medidas, el resultado del ajuste y las notas.</p>
         </div>
       </details>
     </div>
@@ -69,9 +69,9 @@
               <label class="campo ancho">Volcán
                 <select id="v-volcan"></select></label>
               <label class="campo">Longitud del centro de emisión
-                <span class="con-unidad" data-u="°"><input type="number" id="v-lon" step="0.001"></span></label>
+                <span class="con-unidad" data-u="°"><input type="number" id="v-lon" min="-180" max="180" step="0.001"></span></label>
               <label class="campo">Latitud del centro de emisión
-                <span class="con-unidad" data-u="°"><input type="number" id="v-lat" step="0.001"></span></label>
+                <span class="con-unidad" data-u="°"><input type="number" id="v-lat" min="-90" max="90" step="0.001"></span></label>
               <label class="campo">Cota del centro de emisión
                 <span class="con-unidad" data-u="m"><input type="number" id="v-zv" min="0" max="7000" step="10"></span></label>
             </div>
@@ -99,11 +99,11 @@
                   <option value="volumen">Volumen del depósito</option>
                   <option value="mastin">Duración (Mastin et al., 2009)</option>
                 </select></label>
-              <label class="campo" id="c-M">Masa total de tefra
+              <label class="campo" id="campo-M">Masa total de tefra
                 <span class="con-unidad" data-u="kg"><input type="number" id="e-M" min="1e3" step="any"></span></label>
-              <label class="campo oculto" id="c-V">Volumen del depósito
-                <span class="con-unidad" data-u="km³"><input type="number" id="e-V" min="0" step="any"></span></label>
-              <label class="campo oculto" id="c-dur">Duración de la fase sostenida
+              <label class="campo oculto" id="campo-V">Volumen del depósito
+                <span class="con-unidad" data-u="km³"><input type="number" id="e-V" min="0.0000001" step="any"></span></label>
+              <label class="campo oculto" id="campo-dur">Duración de la fase sostenida
                 <span class="con-unidad" data-u="min"><input type="number" id="e-dur" min="1" step="1"></span></label>
             </div>
 
@@ -124,8 +124,8 @@
                   <input type="number" id="a-beta" min="0.2" max="20" step="0.1"></label>
                 <label class="campo">Coeficiente de difusión K (partículas gruesas)
                   <span class="con-unidad" data-u="m²/s"><input type="number" id="a-K" min="0.1" step="any"></span></label>
-                <label class="campo">Difusividad turbulenta C (partículas finas)
-                  <span class="con-unidad" data-u="m²/s"><input type="number" id="a-C" min="0.001" step="0.01"></span></label>
+                <label class="campo">Coeficiente C de la ley de potencia (partículas finas)
+                  <span class="con-unidad" data-u="m²/s^(5/2)"><input type="number" id="a-C" min="0.001" step="any"></span></label>
                 <label class="campo">Umbral del tiempo de caída
                   <span class="con-unidad" data-u="s"><input type="number" id="a-FTT" min="1" step="any"></span></label>
                 <label class="campo">Densidad de las partículas finas (líticas)
@@ -178,7 +178,7 @@
             </div>
             <details class="desplegable" id="w-pronostico">
               <summary>Usar el viento de un modelo meteorológico</summary>
-              <p class="nota">Trae el perfil de viento sobre el volcán del modelo GFS de la NOAA a través de <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (datos bajo <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>), en los niveles de presión de 1000 a 10 hPa. Sirve para un pronóstico de los próximos días o para los últimos días; es un modelo y puede diferir del viento real.</p>
+              <p class="nota">Trae el perfil de viento sobre el volcán del modelo GFS de la NOAA a través de <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (datos bajo <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>), en los niveles de presión de 1000 a 10 hPa. El perfil modelado puede diferir del viento real. Su uso aquí solo permite simular un escenario de caída.</p>
               <div class="rejilla-entradas">
                 <label class="campo">Fecha y hora (UTC)
                   <input type="datetime-local" id="w-fecha" step="3600"></label>
@@ -236,7 +236,7 @@
         <div class="col-datos">
           <div class="tarjeta">
             <div class="tit-tarjeta"><h2>Sitios</h2></div>
-            <p class="nota">Los poblados de la lista son los de Natural Earth (dominio público) dentro del mapa. Puedes buscar otro por nombre, tocar el mapa de La ceniza con «Agregar sitio» o pegar una lista.</p>
+            <p class="nota">Los poblados de la lista son los de Natural Earth (dominio público) más cercanos al centro de emisión (hasta 15 a menos de 250 km). Pueden quedar fuera del mapa. Puedes buscar otro por nombre, tocar el mapa de La ceniza con «Agregar sitio» o pegar una lista.</p>
             <div class="fila">
               <label class="campo ancho">Buscar un lugar en Ecuador
                 <input type="text" id="s-buscar" placeholder="Por ejemplo: Baños de Agua Santa"></label>
@@ -250,10 +250,10 @@
               <button class="boton suave mini" id="s-poblados" type="button">Volver a los poblados de la zona</button>
               <button class="boton suave mini" id="s-vaciar" type="button">Quitar todos</button>
             </div>
-            <p class="nota" id="s-cotas-nota">Las cotas vienen del modelo de elevación Copernicus GLO-90 a través de Open-Meteo (CC BY 4.0). La cota cambia un poco el tiempo de caída.</p>
+            <p class="nota" id="s-cotas-nota">Al agregar un sitio sin cota se usa la del mapa. «Poner la cota» envía sus coordenadas a Open-Meteo.</p>
             <details class="desplegable">
               <summary>Pegar una lista de sitios</summary>
-              <p class="nota">Una línea por sitio: nombre, latitud, longitud y, si quieres, cota en metros, separados por comas, tabuladores o punto y coma. Si usas coma decimal, separa con punto y coma.</p>
+              <p class="nota">Una línea por sitio: nombre, latitud, longitud y, si quieres, cota en metros, separados por comas, tabuladores o punto y coma. Con coma decimal o coordenadas enteras usa punto y coma. Escribe la cota sin separador de miles.</p>
               <textarea id="s-pegar" rows="5" placeholder="Machachi; -0.510; -78.567; 2940"></textarea>
               <div class="acciones"><button class="boton mini" id="s-pegar-b" type="button">Agregar</button></div>
             </details>
@@ -261,7 +261,7 @@
 
           <div class="tarjeta">
             <div class="tit-tarjeta"><h2>Incertidumbre</h2></div>
-            <p class="nota">Cada corrida toma valores al azar dentro de estos rangos (uniformes; la masa, K y el umbral, en escala logarítmica) y recalcula la ceniza. Así se ve cuánto pesa no conocer bien la erupción y el viento.</p>
+            <p class="nota">Cada corrida toma valores al azar dentro de estos rangos (uniformes, con la masa y K en escala logarítmica) y recalcula la ceniza. El umbral de espesor queda fijo. Así se ve cuánto pesa no conocer bien la erupción y el viento.</p>
             <div class="rejilla-entradas">
               <label class="campo">Altura de la columna ±
                 <span class="con-unidad" data-u="m"><input type="number" id="u-H" min="0" step="100"></span></label>
@@ -310,7 +310,7 @@
         <div class="col-datos">
           <div class="tarjeta">
             <div class="tit-tarjeta"><h2>Tus datos de campo</h2></div>
-            <p class="nota">Pega una medida por línea. Las coordenadas pueden ser latitud y longitud en grados o UTM (este y norte en metros, en la zona y hemisferio del volcán). El ajuste busca los parámetros de la erupción que mejor reproducen el depósito, como hace la versión de inversión de Tephra2 (Connor y Connor, 2006).</p>
+            <p class="nota">Pega una medida por línea. Las coordenadas pueden ser latitud y longitud en grados o UTM (este y norte en metros, en la zona del volcán). Para Ecuador, hasta 5 000 000 m se usa la zona norte. Por encima se resta el falso norte de 10 000 000 m. Se admite la cuadrícula sur hasta 200 km al norte del ecuador, con aviso. Si solo el otro hemisferio sitúa el punto dentro de los 750 km por eje del mapa, se usa ese hemisferio y se avisa. El ajuste busca los parámetros de la erupción que mejor reproducen el depósito, como hace la versión de inversión de Tephra2 (Connor y Connor, 2006).</p>
             <div class="rejilla-entradas">
               <label class="campo">Coordenadas
                 <select id="d-coord"><option value="geo">Latitud, longitud</option><option value="utm">UTM este, norte</option></select></label>
@@ -320,7 +320,7 @@
                 <span class="con-unidad" data-u="m"><input type="number" id="d-z" min="0" max="6000" step="10"></span></label>
             </div>
             <textarea id="d-datos" rows="8" placeholder="-0.510, -78.567, 2.5"></textarea>
-            <p class="nota">Columnas: coordenada 1, coordenada 2, medida y, si quieres, cota en metros. Si usas coma decimal, separa con punto y coma. El espesor se pasa a carga con la densidad del depósito del escenario.</p>
+            <p class="nota">Columnas: coordenada 1, coordenada 2, medida y, si quieres, cota en metros. Con coma decimal o cota opcional usa punto y coma. Escribe 1200 o 1,2 en vez de 1.200 para la medida o cota. El espesor se pasa a carga con la densidad del depósito del escenario.</p>
             <div class="acciones">
               <button class="boton suave mini" id="d-leer" type="button">Leer los datos</button>
               <button class="boton suave mini" id="d-ejemplo" type="button">Datos sintéticos de prueba</button>
@@ -368,18 +368,18 @@
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="vendor/katex/katex.min.js"></script>
-  <script src="vendor/nucleo/nucleo.js?v=4e2eef55"></script>
-  <script src="js/tephra.js?v=4e2eef55"></script>
-  <script src="js/geo.js?v=4e2eef55"></script>
-  <script src="js/modelo.js?v=4e2eef55"></script>
-  <script src="js/utm.js?v=4e2eef55"></script>
-  <script src="js/lectura.js?v=4e2eef55"></script>
-  <script src="js/meteo.js?v=4e2eef55"></script>
-  <script src="js/colores.js?v=4e2eef55"></script>
-  <script src="js/graficos.js?v=4e2eef55"></script>
-  <script src="js/figura.js?v=4e2eef55"></script>
-  <script src="js/metodologia.js?v=4e2eef55"></script>
-  <script src="js/marco.js?v=4e2eef55"></script>
-  <script src="js/app.js?v=4e2eef55"></script>
-  <script src="js/fichas.js?v=4e2eef55"></script>
+  <script src="vendor/nucleo/nucleo.js?v=44b2d302"></script>
+  <script src="js/tephra.js?v=44b2d302"></script>
+  <script src="js/geo.js?v=44b2d302"></script>
+  <script src="js/modelo.js?v=44b2d302"></script>
+  <script src="js/utm.js?v=44b2d302"></script>
+  <script src="js/lectura.js?v=44b2d302"></script>
+  <script src="js/meteo.js?v=44b2d302"></script>
+  <script src="js/colores.js?v=44b2d302"></script>
+  <script src="js/graficos.js?v=44b2d302"></script>
+  <script src="js/figura.js?v=44b2d302"></script>
+  <script src="js/metodologia.js?v=44b2d302"></script>
+  <script src="js/marco.js?v=44b2d302"></script>
+  <script src="js/app.js?v=44b2d302"></script>
+  <script src="js/fichas.js?v=44b2d302"></script>
 </body></html>

@@ -1,6 +1,6 @@
 /* Cálculos largos fuera del hilo de la página: malla, Monte Carlo y ajuste. */
 /* global importScripts, TEFRA, MODELO */
-importScripts("tephra.js", "modelo.js");
+importScripts("tephra.js" + self.location.search, "modelo.js" + self.location.search);
 var T = self.TEFRA, MO = self.MODELO;
 
 self.onmessage = function (ev) {
@@ -12,7 +12,7 @@ self.onmessage = function (ev) {
       var Tab = T.preparar(m.p, m.perfil);
       var lim = m.lim || MO.limitesAuto(Tab, m.zp, m.corte, m.maxKm);
       var ml = MO.malla(Tab, lim, m.nx, m.ny, m.zp);
-      res = { malla: ml, lim: lim, masaMalla: MO.masaEnMalla(ml) };
+      res = { malla: ml, lim: lim, masaMalla: MO.masaEnRectangulo(Tab, m.zp, lim) };
     } else if (m.tipo === "mcSitios") {
       res = MO.monteCarloSitios(m.p, m.perfil, m.rangos, m.sitios, m.n, m.semilla, avance);
       res.muestras = res.muestras.map(function (s) { return { H: s.p.H, M: s.p.M, phiMed: s.p.phiMed, phiSig: s.p.phiSig, K: s.p.K, FTT: s.p.FTT, vFactor: s.vFactor, dDir: s.dDir }; });

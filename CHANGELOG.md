@@ -2,6 +2,22 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## Sin publicar
+
+- **Con 30 o 75 pasos, la parte más alta de la columna se calculaba mal.** En columnas normales la carga cambia hasta un 4 %. Con la masa concentrada arriba (β menor que 1) el cambio puede ser de varias veces. Con 50 pasos, el valor inicial, y con 100, los resultados son los mismos.
+- **El mapa ya no deja fuera la ceniza que cae lejos del volcán y separada del cráter.** Antes el recuadro podía terminar antes de ese depósito.
+- **«Masa que cae dentro del mapa» se integra de forma exacta.** Con la malla gruesa podía pasar de 100 %.
+- Al cambiar un dato se retiran el mapa, las estadísticas y el ajuste anteriores. Ya no se puede copiar ni descargar un resultado de otro escenario.
+- Los sitios que agregas se conservan al cambiar de volcán o abrir un caso publicado.
+- Las medidas ambiguas se rechazan con el número de línea. Escribe 1200 o 1,2 en vez de 1.200. Las filas repetidas y las que quedan a más de 300 km se avisan.
+- Los datos sintéticos quedan marcados y no cuentan como medidas de campo.
+- El ajuste pasa al escenario sin redondear. Si solo se ajusta la altura, la masa no cambia.
+- Al abrir un enlace, tu escenario y tus medidas quedan intactos. Los cambios se guardan solo en esa pestaña.
+- Los CSV protegen los nombres que una hoja de cálculo leería como fórmula.
+- Corregidas la unidad de C, el origen de los cortes de velocidad de caída y la masa del ajuste de Pululahua en Cómo se calcula.
+- Cada ficha recuerda que es una simulación y que el pronóstico oficial lo da el IG-EPN.
+- Se incorpora `geo-nucleo` 0.3.0. **Algunas medidas antes rechazadas pueden entrar en el ajuste.** Revisa el recuento y los números de línea cuando haya comas decimales y signos tipográficos o exponentes en columnas separadas por espacios.
+
 ## 2026-12-25
 
 - Inicio con seis fichas (el volcán, la erupción, el viento, la ceniza, tu sitio y lo medido), cada una con un dibujo que sale del cálculo. Las secciones completas siguen el mismo orden y color.

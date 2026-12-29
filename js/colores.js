@@ -15,6 +15,7 @@
     return -1;
   }
   function etiqueta(v, unidad) {
+    if (unidad === "kg/m²") return String(+v.toPrecision(12)) + " kg/m²";
     var s = v >= 1 ? String(+v.toFixed(0)) : String(+v.toPrecision(2));
     if (unidad === "%") return String(Math.round(v * 100)) + " %";
     if (unidad === "mm" && v >= 10) return (v / 10 >= 1 ? String(+(v / 10).toFixed(1)) : s) + " cm";

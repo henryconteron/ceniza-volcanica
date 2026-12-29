@@ -122,6 +122,21 @@ async function revisar(nombre, ancho, alto, movil) {
     if ((await evaluar("Marco.config().datos.map((k) => Marco.config().fichas[k].estado().hay).join()")) !== antes) fallos.push(nombre + ": la segunda visita no recupera los datos");
     if (!(await evaluar("document.querySelectorAll('.ficha').length"))) fallos.push(nombre + ": la segunda visita sale sin fichas");
   }
+  // Un escenario recibido por enlace se conserva al cambiar el ancla de la dirección, y «atrás» devuelve al propio.
+  if (nombre === "escritorio") {
+    const listo = async () => { for (let i = 0; i < 200 && !(await evaluar("!!(document.readyState === 'complete' && window.Ceniza && Ceniza.malla() && !Ceniza.calculando())")); i++) await pausa(100); await pausa(300); };
+    const donde = () => evaluar("Ceniza.estado().volcan + ' ' + Ceniza.estado().H");
+    await listo();
+    await evaluar("Ceniza.elegirVolcan('Cotopaxi'), Ceniza.cambiar('H', (s) => { s.H = 21000; }), 1"); await listo();
+    const enlace = await evaluar(`(async () => { let u = ""; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (v) => { u = v; } } });
+      document.getElementById("i-enlace").click(); await new Promise((x) => setTimeout(x, 200)); return u; })()`);
+    await evaluar("Ceniza.cambiar('H', (s) => { s.H = 15000; }), 1"); await listo();
+    const pasos = [await donde()];
+    await evaluar(`location.href = ${JSON.stringify(enlace)}, 1`); await pausa(1000); await listo(); pasos.push(await donde());
+    await evaluar("location.hash = '#ficha-viento', 1"); await pausa(800); await listo(); pasos.push(await donde());
+    await evaluar("history.go(-2), 1"); await pausa(1000); await listo(); pasos.push(await donde());
+    if (pasos.join("|") !== "Cotopaxi 15000|Cotopaxi 21000|Cotopaxi 21000|Cotopaxi 15000") fallos.push("el historial mezcla el escenario del enlace con el propio: " + pasos.join("|"));
+  }
   oyentes.splice(oyentes.indexOf(oir), 1);
   await pedir("Target.closeTarget", { targetId });
 }

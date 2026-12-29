@@ -29,8 +29,8 @@
 
   function densidadAire(z) { return RHO_AIRE_0 * Math.exp(-z / H_ESCALA); }
 
-  /* Velocidad terminal (m/s) con los tres regímenes de Kunii y Levenspiel (1969)
-     usados por Bonadonna et al. (1998). Devuelve también el régimen. */
+  /* Velocidad terminal (m/s) con las expresiones de Bonadonna et al. (1998, p. 177)
+     y los cortes de Tephra2 (6 y 500). El artículo usa 0,4 y 500. */
   function velocidadTerminal(z, d, rhoP) {
     var ra = densidadAire(z);
     var v = rhoP * G * d * d / (18 * MU_AIRE), reg = "laminar";
@@ -78,7 +78,10 @@
     var out = [], prev = null;
     perfil.slice().sort(function (a, b) { return a.z - b.z; }).forEach(function (p) {
       var d = p.dir;
-      if (prev !== null) { while (d - prev > 180) d -= 360; while (d - prev < -180) d += 360; }
+      if (prev !== null) {
+        var delta = (d - prev) % 360;
+        d = prev + (delta > 180 ? delta - 360 : delta < -180 ? delta + 360 : delta);
+      }
       out.push({ z: p.z, v: p.v, dir: d }); prev = d;
     });
     return out;
@@ -97,7 +100,7 @@
   /* Prepara la tabla de integración: para cada tamaño (i) y nivel de liberación (j),
      la masa, el tiempo de caída hasta la altura del centro de emisión, el
      desplazamiento por el viento y los tiempos de difusión en la pluma. */
-  function preparar(p, perfil) {
+  function preparar(p, perfil, referenciaTephra2) {
     var nCol = p.nCol || 100, nPart = p.nPart || 100;
     var zv = p.zv, H = p.H;
     if (!(H > zv)) throw new Error("La altura de la columna debe ser mayor que la del centro de emisión.");
@@ -107,11 +110,16 @@
     var seccion = H - zv, paso = seccion / nCol, pasoNorm = paso / seccion;
     var a1 = p.alfa - 1, b1 = p.beta - 1;
 
-    // Normalización de la columna (misma suma que Tephra2).
+    // El último índice siempre representa el tope, aunque sumar 1/N dé 0.9999999999999999.
+    // Solo para cotejar las referencias históricas se reproduce la suma en coma flotante.
+    function abscisa(j, x) {
+      if (!referenciaTephra2 && j === nCol - 1) return 0.999;
+      return x <= 0 ? x + 0.001 : (x >= 1 ? x - 0.001 : x);
+    }
     var totCol = 0, x = 0;
     for (var j = 0; j < nCol; j++) {
       x += pasoNorm;
-      var x1 = x <= 0 ? x + 0.001 : (x >= 1 ? x - 0.001 : x);
+      var x1 = abscisa(j, x);
       totCol += betaSinNorm(x1, a1, b1);
     }
     // Normalización del tamaño de grano.
@@ -137,7 +145,7 @@
         wx += tc * W[j + 1].v * Math.cos(W[j + 1].dir);
         wy += tc * W[j + 1].v * Math.sin(W[j + 1].dir);
         tCum += tc;
-        var xc = xn <= 0 ? xn + 0.001 : (xn >= 1 ? xn - 0.001 : xn);
+        var xc = abscisa(j, xn);
         var probCol = betaSinNorm(xc, a1, b1);
         col[j] = { z: z, t: tCum, wx: wx, wy: wy, tFino: tFino, tGrueso: tGrueso, m: p.M * probCol * probPart / totP };
       }
@@ -153,7 +161,7 @@
   function carga(T, xN, yE, zp, porTamano) {
     var p = T.p, total = 0;
     var capa = p.zv - zp;
-    var v0 = T.W[0].v * zp / p.zv;
+    var v0 = capa > 0 && p.zv > 0 ? T.W[0].v * zp / p.zv : 0;
     var cw = Math.cos(T.W[0].dir) * v0, sw = Math.sin(T.W[0].dir) * v0;
     for (var i = 0; i < T.nPart; i++) {
       var f = T.filas[i], adj = capa > 0 ? tiempoCaida(p.zv, capa, f.d, f.rho) : 0;
@@ -184,7 +192,7 @@
      factor S y su amplitud m/(πS). Es la misma cuenta que carga(), reordenada,
      y permite calcular mallas mucho más rápido. */
   function precomputar(T, zp) {
-    var p = T.p, capa = p.zv - zp, v0 = T.W[0].v * zp / p.zv;
+    var p = T.p, capa = p.zv - zp, v0 = capa > 0 && p.zv > 0 ? T.W[0].v * zp / p.zv : 0;
     var cw = Math.cos(T.W[0].dir) * v0, sw = Math.sin(T.W[0].dir) * v0;
     var n = T.nPart * T.nCol, A = new Float64Array(n), XC = new Float64Array(n), YC = new Float64Array(n), IS = new Float64Array(n);
     var bin = new Int32Array(n), k = 0;
@@ -220,7 +228,7 @@
   /* Centro y dispersión de cada parcela, para elegir límites de malla automáticos. */
   function centroDeMasa(T, zp) {
     // Posición media y dispersión de cada parcela, para límites de malla automáticos.
-    var p = T.p, capa = p.zv - zp, v0 = T.W[0].v * zp / p.zv;
+    var p = T.p, capa = p.zv - zp, v0 = capa > 0 && p.zv > 0 ? T.W[0].v * zp / p.zv : 0;
     var cw = Math.cos(T.W[0].dir) * v0, sw = Math.sin(T.W[0].dir) * v0;
     var out = [];
     for (var i = 0; i < T.nPart; i++) {

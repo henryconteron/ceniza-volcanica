@@ -10,7 +10,7 @@ Página: https://henryconteron.github.io/ceniza-volcanica/
 
 El inicio tiene seis fichas: el volcán, la erupción, el viento, la ceniza, tu sitio y lo medido. Cada una hace una pregunta y responde al momento, con un dibujo que sale del cálculo. El escenario empieza con valores redondos de partida; el informe dice cuáles no cambiaste. **Más detalle** abre la misma parte en las secciones completas, que siguen el mismo orden y colores, y **Menos detalle** regresa.
 
-El informe se arma con lo que haya, incluso un solo dato, y sale en PDF o como texto. El nombre del estudio, el sitio, el autor y las notas se guardan en el navegador y no van en los enlaces.
+El informe se arma con lo que haya, incluso un solo dato, y sale en PDF o como texto. El enlace incluye el escenario, los nombres y las coordenadas de los lugares y las opciones del ajuste. Quedan fuera la cabecera del estudio, las notas, las filas de medidas y los resultados del ajuste. Los valores ya aplicados forman parte del escenario. Al abrir un enlace, sus cambios se guardan en la sesión de esa pestaña y el estudio local se conserva.
 
 ## Qué hace
 
@@ -31,9 +31,9 @@ El informe se arma con lo que haya, incluso un solo dato, y sale en PDF o como t
 node tests/pruebas.js
 ```
 
-466 pruebas, entre ellas:
+Las pruebas incluyen
 
-- La carga en 366 puntos de 6 escenarios comparada con el programa Tephra2 original compilado desde su fuente: diferencia relativa máxima de 8 × 10⁻⁹, y el reparto por tamaño de grano también coincide. Los valores están en `tests/referencias.json`; `tests/generar_referencias.js` dice cómo regenerarlos.
+- En modo de referencia, la carga en 366 puntos de 6 escenarios comparada con el programa Tephra2 original compilado desde su fuente: diferencia relativa máxima de 8 × 10⁻⁹, y el reparto por tamaño de grano también coincide. La página evalúa el último nivel de la beta en 0,999 aun cuando la suma en coma flotante quede por debajo de 1. Esto cambia, entre otros, el caso de Colima a 75 pasos. Los valores de referencia están en `tests/referencias.json`; `tests/generar_referencias.js` dice cómo regenerarlos.
 - Conservación de la masa, simetría sin viento, linealidad, fórmulas de velocidad terminal, interpolación del viento, isolíneas, relación de Mastin, Monte Carlo, ajuste a datos sintéticos, UTM comparado con PROJ y lectura del viento de Open-Meteo.
 
 ```
