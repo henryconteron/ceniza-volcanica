@@ -2,7 +2,7 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
-## Sin publicar
+## 2026-12-29
 
 - La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.
 - **Con 30 o 75 pasos, la parte más alta de la columna se calculaba mal.** En columnas normales la carga cambia hasta un 4 %. Con la masa concentrada arriba (β menor que 1) el cambio puede ser de varias veces. Con 50 pasos, el valor inicial, y con 100, los resultados son los mismos.
