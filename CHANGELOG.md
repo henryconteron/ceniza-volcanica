@@ -4,6 +4,7 @@ Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anter
 
 ## Sin publicar
 
+- La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.
 - **Con 30 o 75 pasos, la parte más alta de la columna se calculaba mal.** En columnas normales la carga cambia hasta un 4 %. Con la masa concentrada arriba (β menor que 1) el cambio puede ser de varias veces. Con 50 pasos, el valor inicial, y con 100, los resultados son los mismos.
 - **El mapa ya no deja fuera la ceniza que cae lejos del volcán y separada del cráter.** Antes el recuadro podía terminar antes de ese depósito.
 - **El ejemplo de Tungurahua 2006 cambia de valores.** Ahora sale de ajustar el modelo a las 22 cargas medidas en el campo que publican Eychenne et al. (2022) y trae esas medidas para que las compares. Con los valores supuestos de antes, el modelo se apartaba de lo medido unas 40 veces en error típico; ahora, 1.3 veces, y la masa (2 × 10¹⁰ kg) coincide con la publicada por Eychenne et al. (2013).

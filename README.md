@@ -80,6 +80,14 @@ vendor/letras/           Fredoka y Nunito Sans (SIL OFL 1.1)
 
 Viento igual en todo el mapa y constante durante la erupción, columna vertical (sin pluma doblada ni nube paraguas), sin agregación de ceniza fina y terreno plano a una cota fija para el mapa. Es un modelo de primer orden con fines académicos.
 
+## Sin conexión
+
+Abre [la página](https://henryconteron.github.io/ceniza-volcanica/) una vez con internet. Después abre también sin conexión, y el navegador ofrece instalarla («Agregar a pantalla de inicio» en el celular). El fondo del mapa, la búsqueda de lugares, la elevación y el viento del pronóstico sí necesitan internet.
+
+`sw.js` guarda la copia. La lista de archivos y la versión las escribe `node tests/version.cjs --poner`: córrelo después de cambiar cualquier archivo de la página. `node tests/sinconexion.cjs` comprueba que la copia está completa, que no mezcla versiones y que no toca las de otras páginas del mismo dominio.
+
 ## Citar y cambios
 
 Los datos para citar están en [CITATION.cff](CITATION.cff) (GitHub los muestra en «Cite this repository») y los cambios, en [CHANGELOG.md](CHANGELOG.md). Cada cambio corre las pruebas de cálculo y `node tests/pagina.mjs`, que abre la página en Chrome y recorre pestañas, fichas e informe. Los `.js` y `.css` se piden con `?v=` y una huella de su contenido: después de cambiarlos, `node tests/version.cjs --poner` (necesita Node 22, sin instalar nada más).
+
+Para avisar de un error o proponer un cambio, mira [CONTRIBUTING.md](CONTRIBUTING.md).
