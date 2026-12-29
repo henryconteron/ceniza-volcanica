@@ -40,7 +40,7 @@ Las pruebas incluyen
 node tests/validacion.js
 ```
 
-repite las comparaciones con Reventador 2002 (Hall et al., 2004) y, si se le pasan los espesores de campo, con Pululahua (Volentik et al., 2010). Necesitan Node 18 o más nuevo.
+repite las comparaciones con Reventador 2002 (Hall et al., 2004) y con las 22 cargas medidas de Tungurahua 2006 (Eychenne et al., 2022), y, si se le pasan los espesores de campo, con Pululahua (Volentik et al., 2010). Necesitan Node 18 o más nuevo.
 
 ## Archivos
 
@@ -71,6 +71,7 @@ vendor/letras/           Fredoka y Nunito Sans (SIL OFL 1.1)
 - Código bajo licencia [MIT](LICENSE). Escrito desde las ecuaciones publicadas; no contiene código de Tephra2 (GPL-3), que solo se usó para generar los valores de referencia de las pruebas.
 - `data/volcanes.json`: Global Volcanism Program, Volcanoes of the World 4.9.0, Smithsonian Institution.
 - `data/poblados.json`: Natural Earth, de dominio público.
+- Cargas medidas de Tungurahua 2006, en el ejemplo: Eychenne et al. (2022), tabla 2, CC BY 4.0.
 - Viento y cotas a pedido: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), modelo GFS de la NOAA y Copernicus GLO-90. Búsqueda de lugares: Nominatim, datos de OpenStreetMap (ODbL).
 - Mapas base de OpenTopoMap, OpenStreetMap y Esri, con sus atribuciones. Leaflet (BSD-2) va incluido en `vendor/leaflet`.
 - Las letras Fredoka y Nunito Sans van en `vendor/letras/` con su licencia SIL OFL 1.1.

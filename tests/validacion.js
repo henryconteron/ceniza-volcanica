@@ -32,6 +32,25 @@ var G = require(path.join(__dirname, "../js/geo.js"));
   });
 })();
 
+// ---------------------------------------------------------------- Tungurahua, 16 y 17 de agosto de 2006 (Eychenne et al., 2022, tabla 2)
+(function () {
+  var L = require(path.join(__dirname, "../js/lectura.js")), U = require(path.join(__dirname, "../js/utm.js"));
+  var app = fs.readFileSync(path.join(__dirname, "../js/app.js"), "utf8");
+  var texto = new Function(app.match(/var TUNGURAHUA_2006 = [\s\S]*?";\n/)[0] + "return TUNGURAHUA_2006;")();
+  var vent = G.Proyeccion(-78.442, -1.467);
+  var pts = L.medidas(texto).medidas.map(function (d) {
+    var g = U.aGeo(d.a, d.b, 17, true), q = vent.aKm(g[1], g[0]);
+    return { n: q[1] * 1000, e: q[0] * 1000, z: 3000, obs: d.medida };
+  });
+  var base = { zv: 5023, H: 22000, alfa: 3, beta: 2, M: 5e10, phiMin: -6, phiMax: 10, phiMed: 1, phiSig: 2, C: 0.04, K: 1000, FTT: 3600, rhoLit: 2600, rhoPum: 1000, nCol: 50, nPart: 50 };
+  console.log("\nTungurahua 2006: " + pts.length + " cargas medidas, columna fija en 22 km sobre el mar. Masa publicada: unos 2 × 10¹⁰ kg.");
+  [[2, "chi2"], [3, "chi2"], [4, "chi2"], [3, "log"]].forEach(function (c) {
+    var r = MO.ajustar(Object.assign({}, base, { phiSig: c[0] }), [{ z: 0, v: 15, dir: 270 }, { z: 25000, v: 15, dir: 270 }], pts, ["M", "K", "phiMed", "vFactor", "dDir"], c[1], { reinicios: 4, maxIt: 600 });
+    console.log("  σ " + c[0] + " φ (" + c[1] + "): M " + r.p.M.toExponential(2) + " kg, K " + r.p.K.toFixed(0) + " m²/s, mediana " + r.p.phiMed.toFixed(2) + " φ, viento " +
+      r.perfil[0].v.toFixed(1) + " m/s hacia " + r.perfil[0].dir.toFixed(0) + "°; error típico × " + Math.pow(10, r.medidas.rmsLog).toFixed(2) + ", R² " + r.medidas.r2.toFixed(2));
+  });
+})();
+
 // ---------------------------------------------------------------- Pululahua, 2450 AP (Volentik et al., 2010)
 (function () {
   var f = process.argv[2];

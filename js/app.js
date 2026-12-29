@@ -44,6 +44,12 @@
   var VOLCANES = [], POBLADOS = [];
 
   // ---------------------------------------------------------------- ejemplos
+  /* Carga medida en 22 sitios (este y norte UTM 17S en m, kg/m²): Eychenne et al. (2022), tabla 2, CC BY 4.0. */
+  var TUNGURAHUA_2006 = "# Tungurahua, agosto de 2006: este, norte, kg/m² (Eychenne et al., 2022, tabla 2, CC BY 4.0)\n" +
+    "776681,9841976,29.1\n776416,9839600,100.2\n768261,9849616,2.7\n767139,9843956,10.3\n771469,9839734,37.2\n770323,9838700,27.0\n" +
+    "769701,9841314,25.9\n766408,9848198,6.3\n765393,9838940,14.4\n765203,9843728,6.7\n766895,9841782,13.8\n768190,9841254,20.0\n" +
+    "775412,9837718,63.5\n769533,9837938,22.4\n766750,9835702,7.8\n770009,9834660,13.4\n768594,9833600,7.0\n767830,9832468,5.0\n" +
+    "770958,9833310,9.3\n773566,9833020,15.4\n771414,9835712,17.0\n773510,9835168,23.9";
   /* Cada ejemplo dice qué valores vienen de la publicación y cuáles son supuestos.
      Coordenadas y cotas de los volcanes: Global Volcanism Program (2020). */
   var EJEMPLOS = {
@@ -54,10 +60,11 @@
       alfa: 3, beta: 2, K: 1000, FTT: 3600, zp: 2800
     },
     tungurahua2006: {
-      nota: "Eychenne et al. (2012): columna de 16 a 18 km sobre el cráter, depósito de 42 a 57 millones de m³ dispersado hacia el oeste. Se tomó 17 km sobre el cráter y 50 millones de m³. Son supuestos la densidad del depósito, el viento (15 m/s hacia el oeste), el tamaño de grano, la forma de la columna y la difusión; el depósito real es bimodal porque se mezcló ceniza fina de los flujos piroclásticos, cosa que este modelo no representa.",
-      volcan: "Tungurahua", H: 22000, modo: "volumen", V: 0.05, rhoDep: 1000, phiMed: 1, phiSig: 2,
-      viento: [{ z: 0, v: 15, dir: 270 }, { z: 25000, v: 15, dir: 270 }],
-      alfa: 3, beta: 2, K: 1000, FTT: 3600, zp: 2600
+      nota: "Eychenne et al. (2012): columna de 16 a 18 km sobre el cráter, dispersada hacia el oeste. Se tomó 17 km sobre el cráter. La masa (2 × 10¹⁰ kg), el tamaño de grano, el viento y la difusión salen de ajustar esta herramienta a las 22 cargas medidas en el campo que publican Eychenne et al. (2022, tabla 2); ver Metodología, sección 9. El viento de 5 m/s es el que mejor reproduce el depósito, no uno medido. La desviación de 3 φ y la forma de la columna son supuestos: el depósito real es bimodal porque se mezcló ceniza fina de los flujos piroclásticos, cosa que este modelo no representa.",
+      volcan: "Tungurahua", H: 22000, modo: "masa", M: 2e10, rhoDep: 1000, phiMed: -0.4, phiSig: 3,
+      viento: [{ z: 0, v: 5.2, dir: 277 }, { z: 25000, v: 5.2, dir: 277 }],
+      alfa: 3, beta: 2, K: 1900, FTT: 3600, zp: 3000,
+      medidas: { coord: "utm", medida: "kgm2", z: 3000, criterio: "chi2", libres: ["M", "K", "phiMed", "vFactor", "dDir"], texto: TUNGURAHUA_2006 }
     },
     pululahua: {
       nota: "Parámetros ajustados con esta herramienta (chi cuadrado de Tephra2) a los 71 espesores de campo de Volentik et al. (2010) que publicaron Constantinescu et al. (2021), con la columna fija en 25 km, viento débil del noreste y depósito de 1000 kg/m³ (ver Metodología, sección 9). El mapa usa los parámetros redondeados y el centro del GVP, a 2,73 km del centro supuesto en el ajuste. La masa que sale, 1.8 × 10¹¹ kg, cae en el rango de 1.5 a 5 × 10¹¹ kg de Constantinescu et al. (2021), pero por debajo de los 4.5 ± 1.5 × 10¹¹ kg de Volentik et al. (2010). K quedó en el límite del ajuste: cerca del cráter el depósito es más ancho que lo que da una columna vertical, como se espera de una nube paraguas.",
@@ -131,6 +138,8 @@
     q.sitios.forEach(function (x) { if (x.z === null) x.z = q.zp; });
     if (q.capa === "prob") q.capa = "espesor";
     q.caso = q.caso || q.ejemplo;
+    // Tungurahua 2006 cambió de valores: lo guardado con los anteriores conserva sus números y deja de llamarse caso publicado.
+    if (q.ejemplo === "tungurahua2006" && q.modo === "volumen") q.ejemplo = "";
     return q;
   }
   function todoPuesto() { S.v = 2; S.puesto = { volcan: 1, H: 1, masa: 1, grano: 1, viento: 1 }; }
@@ -320,8 +329,13 @@
     var base = inicial();
     var conservar = S.puesto.sitio;
     S = Object.assign(base, { sitios: S.sitios, sel: S.sel, unc: S.unc, ajuste: S.ajuste });
-    Object.keys(e).forEach(function (c) { if (c !== "nota" && c !== "volcan") S[c] = JSON.parse(JSON.stringify(e[c])); });
+    Object.keys(e).forEach(function (c) { if (c !== "nota" && c !== "volcan" && c !== "medidas") S[c] = JSON.parse(JSON.stringify(e[c])); });
     if (v) { S.volcan = v.nombre; S.lon = v.lon; S.lat = v.lat; S.zv = v.cota; }
+    // Las medidas publicadas entran solo si no hay otras pegadas; las de otro caso publicado se retiran.
+    if (!S.ajuste.texto.trim() || S.ajuste.texto === TUNGURAHUA_2006) {
+      if (e.medidas) S.ajuste = Object.assign({}, S.ajuste, JSON.parse(JSON.stringify(e.medidas)), { sintetico: false });
+      else if (S.ajuste.texto) S.ajuste = Object.assign({}, S.ajuste, { texto: "", sintetico: false });
+    }
     S.caso = S.ejemplo = k; S.vientoFuente = ""; todoPuesto(); if (conservar) S.puesto.sitio = 1;
     llenar(); if (!conservar) poblados(); recalcular(true);
   }
@@ -1041,6 +1055,7 @@
       S.ejemplo = ""; S.ajustado = true; llenar(); recalcular(true);
   }
   function AJUSTE_LIMITE(k, v) {
+    if (k === "dDir") return false; // el rumbo da la vuelta: no tiene límites
     var a = MO.AJUSTABLES[k], lo = a.min === null ? S.zv + 500 : a.min, hi = a.max;
     if (a.log) return Math.abs(Math.log(v / lo)) < 0.02 * Math.log(hi / lo) || Math.abs(Math.log(hi / v)) < 0.02 * Math.log(hi / lo);
     return (v - lo) < 0.02 * (hi - lo) || (hi - v) < 0.02 * (hi - lo);

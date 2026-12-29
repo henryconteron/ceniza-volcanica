@@ -332,17 +332,28 @@
     return a.log ? Math.exp(Math.log(lo) + t * (Math.log(hi) - Math.log(lo))) : lo + t * (hi - lo);
   }
 
+  /* La carga es proporcional a la masa: factor de masa que minimiza cada criterio con lo demás fijo. */
+  function escalaMasa(calc, obs, criterio) {
+    var a = 0, b = 0;
+    for (var i = 0; i < obs.length; i++) {
+      if (criterio === "chi2") { a += calc[i]; b += calc[i] * calc[i] / obs[i]; }
+      else if (criterio === "rmse") { a += calc[i] * obs[i]; b += calc[i] * calc[i]; }
+      else { a += Math.log(obs[i] / Math.max(calc[i], 1e-12)); b++; }
+    }
+    return criterio === "chi2" || criterio === "rmse" ? a / b : Math.exp(a / b);
+  }
+
   /* Ajusta los parámetros elegidos a los puntos {n, e, z, obs (kg/m²)}.
      criterio: "log" (cuadrados de log10 calc/obs), "chi2" (Tephra2) o "rmse". */
   function ajustar(base, perfil, puntos, libres, criterio, opciones) {
     opciones = opciones || {};
-    var minH = base.zv + 500, evals = 0;
+    var minH = base.zv + 500, evals = 0, giro = 0;
     var obs = puntos.map(function (q) { return q.obs; });
     function construir(u) {
       var p = Object.assign({}, base), vf = 1, dd = 0;
       libres.forEach(function (nm, k) {
         var v = deLibre(nm, u[k], minH);
-        if (nm === "vFactor") vf = v; else if (nm === "dDir") dd = v; else p[nm] = v;
+        if (nm === "vFactor") vf = v; else if (nm === "dDir") dd = ((v + giro + 180) % 360 + 360) % 360 - 180; else p[nm] = v;
       });
       return { p: p, perfil: perfil.map(function (w) { return { z: w.z, v: w.v * vf, dir: w.dir + dd }; }), vFactor: vf, dDir: dd };
     }
@@ -365,10 +376,27 @@
       var v = nm === "vFactor" ? 1 : nm === "dDir" ? 0 : base[nm];
       return aLibre(nm, v, minH);
     });
+    // Con el rumbo libre hay mínimos falsos (la pluma al otro lado, con una masa enorme o una difusión enorme):
+    // antes de afinar se prueban rumbos en todo el círculo, cada uno con la masa que mejor le va, y se afina desde el mejor.
+    var kM = libres.indexOf("M"), kD = libres.indexOf("dDir");
+    if (kD >= 0) {
+      var mejorIni = { x: x0, f: objetivo(x0), g: 0 };
+      for (var g = -165; g <= 180; g += 15) {
+        giro = g;
+        var xg = x0.slice();
+        if (kM >= 0) {
+          var cg = construir(xg), esc = escalaMasa(calcular(cg), obs, criterio);
+          if (esc > 0 && isFinite(esc)) xg[kM] = aLibre("M", cg.p.M * esc, minH);
+        }
+        var fg = objetivo(xg);
+        if (fg < mejorIni.f) mejorIni = { x: xg, f: fg, g: g };
+      }
+      x0 = mejorIni.x; giro = mejorIni.g;
+    }
     var mejor = null, reinicios = opciones.reinicios || 3;
     for (var r = 0; r < reinicios; r++) {
       var ini = mejor ? mejor.x : x0;
-      var res = nelderMead(objetivo, ini, ini.map(function () { return r === 0 ? 0.6 : 0.3; }), opciones.maxIt || 400, 1e-7);
+      var res = nelderMead(objetivo, ini, libres.map(function (nm) { return (nm === "dDir" ? 0.25 : 1) * (r === 0 ? 0.6 : 0.3); }), opciones.maxIt || 400, 1e-7);
       if (!mejor || res.f < mejor.f) mejor = res;
     }
     var c = construir(mejor.x), calc = calcular(c);

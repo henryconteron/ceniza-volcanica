@@ -276,6 +276,34 @@ REF.escenarios.forEach(function (e) {
   ok(ME.perfilOpenMeteo({ hourly: { geopotential_height_500hPa: [5500], wind_speed_500hPa: [10], wind_direction_500hPa: ["90"] } }).length === 0, "dirección con tipo incorrecto");
 })();
 
+// ------------------------------------------------------------------ cargas medidas en Tungurahua, agosto de 2006
+(function () {
+  // Los datos salen de la propia página, para probar lo que se publica.
+  var L = require(path.join(__dirname, "../js/lectura.js")), G = require(path.join(__dirname, "../js/geo.js"));
+  var app = require("fs").readFileSync(path.join(__dirname, "../js/app.js"), "utf8");
+  var texto = new Function(app.match(/var TUNGURAHUA_2006 = [\s\S]*?";\n/)[0] + "return TUNGURAHUA_2006;")();
+  var leido = L.medidas(texto), vent = G.Proyeccion(-78.442, -1.467);
+  // Distancia al cráter que da la propia tabla 2 de Eychenne et al. (2022), en km.
+  var km = [8.5, 7.9, 20.6, 18.1, 12.8, 13.9, 14.9, 20.6, 18.8, 19.9, 17.7, 16.3, 8.8, 14.7, 17.6, 14.6, 16.2, 17.3, 14.1, 11.7, 12.9, 11.0];
+  ok(leido.medidas.length === 22 && !leido.malas.length, "22 cargas publicadas de Tungurahua 2006");
+  var pts = leido.medidas.map(function (d, k) {
+    var g = U.aGeo(d.a, d.b, 17, true), q = vent.aKm(g[1], g[0]);
+    cerca(Math.hypot(q[0], q[1]), km[k], 0.6, "distancia al cráter de F" + (k + 1));
+    return { n: q[1] * 1000, e: q[0] * 1000, z: 3000, obs: d.medida };
+  });
+  var p = { zv: 5023, H: 22000, alfa: 3, beta: 2, M: 2e10, phiMin: -6, phiMax: 10, phiMed: -0.4, phiSig: 3, C: 0.04, K: 1900, FTT: 3600, rhoLit: 2600, rhoPum: 1000, nCol: 50, nPart: 50 };
+  var t = T.preparar(p, [{ z: 0, v: 5.2, dir: 277 }, { z: 25000, v: 5.2, dir: 277 }]);
+  var c = pts.map(function (q) { return T.carga(t, q.n, q.e, q.z); });
+  ok(c.every(function (x, k) { return x / pts[k].obs > 0.5 && x / pts[k].obs < 2; }), "el ejemplo da las 22 cargas con un factor menor que 2");
+  ok(Math.pow(10, MO.medidas(pts.map(function (q) { return q.obs; }), c).rmsLog) < 1.3, "error típico del ejemplo menor que × 1.3");
+  // Con el viento de partida al revés, el ajuste anterior terminaba con la pluma al otro lado y más de 10¹¹ kg.
+  [90, 180, 270].forEach(function (dir) {
+    var r = MO.ajustar(Object.assign({}, p, { phiMed: 1, phiSig: 2, K: 1000 }), [{ z: 0, v: 10, dir: dir }], pts, ["M", "K", "dDir"], "chi2", {});
+    var rumbo = ((dir + r.dDir) % 360 + 360) % 360;
+    ok(rumbo > 270 && rumbo < 285 && r.p.M > 1e10 && r.p.M < 3e10, "rumbo y masa desde " + dir + "° (" + rumbo.toFixed(0) + "°, " + r.p.M.toExponential(2) + " kg)");
+  });
+})();
+
 console.log(resumen1.join("\n"));
 console.log(total + " pruebas, " + fallas + " fallas");
 process.exit(fallas ? 1 : 0);
