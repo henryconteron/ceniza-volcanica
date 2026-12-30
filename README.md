@@ -23,7 +23,7 @@ El informe se arma con lo que haya, incluso un solo dato, y sale en PDF o como t
 - Figura en SVG o PNG, isopacas en GeoJSON, malla y sitios en CSV, y enlace para compartir el escenario.
 - Volcanes del Ecuador continental del Global Volcanism Program y ejemplos de Reventador 2002, Tungurahua 2006 y Pululahua.
 
-**Cómo se calcula** tiene todas las ecuaciones, la verificación, la comparación con erupciones ecuatorianas y las referencias con DOI.
+**Cómo se calcula** tiene todas las ecuaciones, la verificación, la comparación con erupciones reales y las referencias con DOI.
 
 ## Verificación
 
@@ -40,7 +40,7 @@ Las pruebas incluyen
 node tests/validacion.js
 ```
 
-repite las comparaciones con Reventador 2002 (Hall et al., 2004) y con las 22 cargas medidas de Tungurahua 2006 (Eychenne et al., 2022), y, si se le pasan los espesores de campo, con Pululahua (Volentik et al., 2010). Necesitan Node 18 o más nuevo.
+repite las comparaciones con Reventador 2002 (Hall et al., 2004) y con las 22 cargas medidas de Tungurahua 2006 (Eychenne et al., 2022), y, si se le pasan los datos de campo, con Pululahua (Volentik et al., 2010), Cerro Negro 1992 y Shinmoedake 2011 (White et al., 2017). También mide el error en sitios que no entraron en el ajuste. Tarda varios minutos. Necesitan Node 18 o más nuevo.
 
 ## Archivos
 

@@ -2,6 +2,12 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
+## Sin publicar
+
+- **El ajuste a datos de campo prueba más comienzos.** Con depósitos finos, o con un viento de partida lejos del real, podía terminar con la pluma hacia otro lado y la masa en su límite de 10¹⁴ kg. Con las 118 cargas de Shinmoedake 2011 pasaba de verdad. Los ajustes que ya estaban bien no cambian. Tarda más o menos el doble.
+- Tungurahua 2006, 3 φ y criterio en logaritmo: el ajuste nuevo encuentra una solución algo mejor, 2.0 × 10¹⁰ kg en vez de 1.4, igual a la masa publicada. El ejemplo de la página no cambia.
+- Comprobado con medidas escondidas: Tungurahua 2006 (22 cargas), Cerro Negro 1992 (73) y Shinmoedake 2011 (118). El error y sus límites están en Cómo se calcula.
+
 ## 2026-12-29
 
 - La página abre sin conexión después de la primera visita y se puede instalar en el celular o en el computador.

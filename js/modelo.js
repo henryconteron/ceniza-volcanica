@@ -357,48 +357,82 @@
       });
       return { p: p, perfil: perfil.map(function (w) { return { z: w.z, v: w.v * vf, dir: w.dir + dd }; }), vFactor: vf, dDir: dd };
     }
-    function calcular(c) {
-      var Tab = T.preparar(c.p, c.perfil);
+    function calcular(c, rapido) {
+      var Tab = T.preparar(rapido ? Object.assign({}, c.p, { nCol: Math.min(c.p.nCol, 20), nPart: Math.min(c.p.nPart, 20) }) : c.p, c.perfil);
       return puntos.map(function (q) { return T.carga(Tab, q.n, q.e, q.z); });
     }
-    function objetivo(u) {
-      evals++;
-      var c = construir(u), calc = calcular(c), s = 0;
+    function desajuste(calc) {
+      var s = 0;
       for (var i = 0; i < obs.length; i++) {
         if (criterio === "chi2") { var e = calc[i] - obs[i]; s += e * e / obs[i]; }
         else if (criterio === "rmse") { e = calc[i] - obs[i]; s += e * e; }
         else { var l = Math.log10(Math.max(calc[i], 1e-12) / obs[i]); s += l * l; }
       }
-      if (opciones.alAvanzar && evals % 20 === 0) opciones.alAvanzar(evals);
       return isFinite(s) ? s : 1e300;
     }
+    function evaluar(u, rapido) {
+      evals++;
+      if (opciones.alAvanzar && evals % 20 === 0) opciones.alAvanzar(evals);
+      return desajuste(calcular(construir(u), rapido));
+    }
+    function objetivo(u) { return evaluar(u, false); }
+    function borrador(u) { return evaluar(u, true); }
     var x0 = libres.map(function (nm) {
       var v = nm === "vFactor" ? 1 : nm === "dDir" ? 0 : base[nm];
       return aLibre(nm, v, minH);
     });
-    // Con el rumbo libre hay mínimos falsos (la pluma al otro lado, con una masa enorme o una difusión enorme):
-    // antes de afinar se prueban rumbos en todo el círculo, cada uno con la masa que mejor le va, y se afina desde el mejor.
-    var kM = libres.indexOf("M"), kD = libres.indexOf("dDir");
-    if (kD >= 0) {
-      var mejorIni = { x: x0, f: objetivo(x0), g: 0 };
-      for (var g = -165; g <= 180; g += 15) {
-        giro = g;
-        var xg = x0.slice();
-        if (kM >= 0) {
-          var cg = construir(xg), esc = escalaMasa(calcular(cg), obs, criterio);
-          if (esc > 0 && isFinite(esc)) xg[kM] = aLibre("M", cg.p.M * esc, minH);
-        }
-        var fg = objetivo(xg);
-        if (fg < mejorIni.f) mejorIni = { x: xg, f: fg, g: g };
+    // Hay mínimos falsos: la pluma al otro lado con una masa enorme, o una difusión o un viento con los que la ceniza
+    // no llega a los sitios lejanos. Antes de afinar se prueban, con una columna más gruesa, rumbos en todo el círculo,
+    // varias difusiones y varios vientos, cada uno con la masa que mejor le va.
+    var kM = libres.indexOf("M"), kD = libres.indexOf("dDir"), kK = libres.indexOf("K"), kV = libres.indexOf("vFactor");
+    function probar(g, fk, fv) {
+      giro = g;
+      var x = x0.slice(), esc = 1;
+      if (kK >= 0 && fk !== 1) x[kK] = aLibre("K", Math.min(5e4, Math.max(5, base.K * fk)), minH);
+      if (kV >= 0 && fv !== 1) x[kV] = aLibre("vFactor", fv, minH);
+      var c = construir(x), calc = calcular(c, true); evals++;
+      if (kM >= 0) {
+        esc = escalaMasa(calc, obs, criterio);
+        esc = esc > 0 && isFinite(esc) ? Math.min(Math.max(esc, AJUSTABLES.M.min / c.p.M), AJUSTABLES.M.max / c.p.M) : 1;
+        x[kM] = aLibre("M", c.p.M * esc, minH);
       }
-      x0 = mejorIni.x; giro = mejorIni.g;
+      return { x: x, f: desajuste(calc.map(function (v) { return v * esc; })), g: g, k: fk, v: fv };
     }
-    var mejor = null, reinicios = opciones.reinicios || 3;
-    for (var r = 0; r < reinicios; r++) {
-      var ini = mejor ? mejor.x : x0;
-      var res = nelderMead(objetivo, ini, libres.map(function (nm) { return (nm === "dDir" ? 0.25 : 1) * (r === 0 ? 0.6 : 0.3); }), opciones.maxIt || 400, 1e-7);
-      if (!mejor || res.f < mejor.f) mejor = res;
+    var rumbos = [0]; if (kD >= 0) for (var g = -165; g <= 180; g += 15) if (g) rumbos.push(g);
+    var pruebas = [];
+    rumbos.forEach(function (g) {
+      (kK >= 0 ? [1, 0.25, 4, 16] : [1]).forEach(function (fk) { (kV >= 0 ? [1, 0.4, 2] : [1]).forEach(function (fv) { pruebas.push(probar(g, fk, fv)); }); });
+    });
+    // Una solución que necesita la masa máxima permitida es la pluma mirando a otro lado: solo vale si no hay otra.
+    function masaTope(x) { return kM >= 0 && deLibre("M", x[kM], minH) > 0.5 * AJUSTABLES.M.max; }
+    function gana(a, b) { var ta = masaTope(a.x), tb = masaTope(b.x); return ta === tb ? a.f - b.f : ta ? 1 : -1; }
+    pruebas.sort(gana);
+    var tope = opciones.maxIt || 400;
+    function paso(r) { return libres.map(function (nm) { return (nm === "dDir" ? 0.25 : 1) * (r === 0 ? 0.6 : 0.3); }); }
+    function afinar(x, g) {
+      giro = g;
+      var m = null;
+      for (var r = 0; r < (opciones.reinicios || 3); r++) {
+        var q = nelderMead(objetivo, m ? m.x : x, paso(r), tope, 1e-7);
+        if (!m || q.f < m.f) m = { x: q.x, f: q.f, g: g };
+      }
+      return m;
     }
+    // 1) Desde los valores escritos, con el rumbo que mejor les va.
+    var directa = pruebas.filter(function (q) { return q.k === 1 && q.v === 1; })[0];
+    var mejor = afinar(directa.x, directa.g);
+    // 2) Desde los otros comienzos más prometedores, primero en borrador. Solo se afina el que promete ganar.
+    var otras = [];
+    pruebas.forEach(function (q) {
+      if (q !== directa && otras.length < 4 && otras.every(function (s) { return Math.abs(s.g - q.g) >= 45 || s.k !== q.k || s.v !== q.v; })) otras.push(q);
+    });
+    otras = otras.map(function (q) {
+      giro = q.g;
+      var r = nelderMead(borrador, q.x, paso(0), tope, 1e-6);
+      return { x: r.x, g: q.g, f: objetivo(r.x) };
+    }).sort(gana);
+    if (otras.length && (otras[0].f < mejor.f * 1.1 || masaTope(mejor.x))) { var m2 = afinar(otras[0].x, otras[0].g); if (gana(m2, mejor) < 0) mejor = m2; }
+    giro = mejor.g;
     var c = construir(mejor.x), calc = calcular(c);
     return { p: c.p, perfil: c.perfil, vFactor: c.vFactor, dDir: c.dDir, calc: calc, medidas: medidas(obs, calc), evaluaciones: evals, objetivo: mejor.f };
   }

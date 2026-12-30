@@ -304,6 +304,21 @@ REF.escenarios.forEach(function (e) {
   });
 })();
 
+// ---------------------------------------------------------------- ajuste: mínimos falsos con depósitos finos y viento lejos del real
+(function () {
+  // Con estos 30 puntos el ajuste de 2026-12-29 terminaba con la pluma al otro lado (309°) y la masa en el tope, 10¹⁴ kg.
+  var v = { zv: 1400, H: 8000, alfa: 2, beta: 2, M: 1e10, phiMin: -5, phiMax: 6, phiMed: 2, phiSig: 2, C: 0.04, K: 3000, FTT: 300, rhoLit: 2600, rhoPum: 1000, nCol: 20, nPart: 22 };
+  var t = T.preparar(v, [{ z: 0, v: 3, dir: 120 }, { z: 11000, v: 20, dir: 120 }]), pts = [];
+  for (var i = 0; i < 30; i++) {
+    var d = 1500 * Math.pow(30, i / 29), a = (100 + (i * 37) % 40) * Math.PI / 180, n = d * Math.cos(a), e = d * Math.sin(a);
+    pts.push({ n: n, e: e, z: 300, obs: T.carga(t, n, e, 300) * Math.exp(0.25 * Math.sin(i * 2.4)) });
+  }
+  var r = MO.ajustar(Object.assign({}, v, { K: 1000, phiMed: 0, FTT: 100 }), [{ z: 0, v: 3, dir: 135 }, { z: 11000, v: 20, dir: 135 }], pts, ["M", "K", "vFactor", "dDir"], "log", { reinicios: 3, maxIt: 300 });
+  var rumbo = (r.perfil[0].dir % 360 + 360) % 360;
+  ok(Math.abs(rumbo - 120) < 3, "el ajuste encuentra el rumbo real (" + rumbo.toFixed(0) + "°)");
+  ok(r.p.M > 5e9 && r.p.M < 2e10, "y la masa sin irse al tope (" + r.p.M.toExponential(2) + " kg)");
+})();
+
 console.log(resumen1.join("\n"));
 console.log(total + " pruebas, " + fallas + " fallas");
 process.exit(fallas ? 1 : 0);

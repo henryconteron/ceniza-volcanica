@@ -1028,7 +1028,7 @@
       "<div class='cifra'><span>R² (carga)</span><b>" + (m.r2 === null ? "No definido" : m.r2.toFixed(2)) + "</b></div>" +
       "<div class='cifra'><span>Chi² de Tephra2</span><b>" + (+m.chi2.toPrecision(3)) + "</b></div>" +
       "<div class='cifra'><span>Error cuadrático medio</span><b>" + (+m.rmse.toPrecision(3)) + "</b> <small>kg/m²</small></div></div>" +
-      "<p class='nota'>«Error típico × 1.3» quiere decir que el modelo suele quedar dentro de un 30 % de lo medido. " + AJ.evaluaciones + " evaluaciones del modelo (Nelder-Mead, 3 arranques). Un parámetro que queda en el límite de su rango no está determinado por los datos.</p>" +
+      "<p class='nota'>«Error típico × 1.3» quiere decir que el modelo suele quedar dentro de un 30 % de lo medido. " + AJ.evaluaciones + " evaluaciones del modelo, desde varios comienzos (Nelder-Mead). Un parámetro que queda en el límite de su rango no está determinado por los datos.</p>" +
       "<div class='acciones'><button class='boton' id='d-usar' type='button'>Usar estos valores en el escenario</button></div>";
     $("d-resultado").innerHTML = h;
     var f = S.ajuste.medida === "cm" ? 100 / S.rhoDep : S.ajuste.medida === "mm" ? 1000 / S.rhoDep : 1;
