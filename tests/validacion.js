@@ -74,7 +74,7 @@ var G = require(path.join(__dirname, "../js/geo.js"));
 
 // Margen de la masa que da la página después de un ajuste, y si toca la masa publicada.
 function margen(etq, base, viento, sitios, desde, hasta) {
-  var r = MO.ajustar(base, viento, sitios, ["M", "K", "phiMed", "vFactor", "dDir"], "log", { reinicios: 2, maxIt: 300 }), g = MO.margenMasa(r.p, r.perfil, sitios, "log");
+  var r = MO.ajustar(base, viento, sitios, ["M", "K", "phiMed", "vFactor", "dDir"], "log", { reinicios: 2, maxIt: 300 }), g = MO.margenMasa(r.p, r.perfil, sitios, "log", { errorAltura: 0.2 });
   console.log("  Margen de la masa con " + etq + ": " + (g.abiertoLo ? "menos de " : "") + g.lo.toExponential(1) + " a " + (g.abiertoHi ? "más de " : "") + g.hi.toExponential(1) + " kg; " +
     (g.lo <= hasta && g.hi >= desde ? "toca" : "NO toca") + " la publicada");
 }

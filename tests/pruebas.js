@@ -310,6 +310,15 @@ REF.escenarios.forEach(function (e) {
   var g = margen(pts), h = margen(pts.filter(function (q, k) { return km[k] < 14 && Math.hypot(q.n, q.e) < 14000; }));
   ok(!g.abiertoLo && !g.abiertoHi && g.lo < 2e10 && g.hi > 2e10 && g.hi / g.lo > 5 && g.hi / g.lo < 60, "margen de la masa con 22 sitios: " + g.lo.toExponential(1) + " a " + g.hi.toExponential(1));
   ok(h.abiertoHi && h.lo < 2e10, "con los sitios a menos de 14 km la masa no tiene tope");
+  // Con la altura como rango el margen nunca se acorta, y con los 22 sitios casi no cambia: lo que falla en altura lo
+  // compensan el viento, la difusión y el tamaño de grano.
+  var r22 = MO.ajustar(p, [{ z: 0, v: 5.2, dir: 277 }, { z: 25000, v: 5.2, dir: 277 }], pts, ["M", "K", "phiMed", "vFactor", "dDir"], "log", { reinicios: 1, maxIt: 200 });
+  var g2 = MO.margenMasa(r22.p, r22.perfil, pts, "log", { errorAltura: 0.2 });
+  ok(g.altura === null && Math.abs(g2.altura[0] - (5023 + 0.8 * 16977)) < 1 && Math.abs(g2.altura[1] - (5023 + 1.2 * 16977)) < 1, "la altura se mueve 20 % desde el cráter");
+  ok(g2.lo < 1.02 * g.lo && g2.hi > 0.98 * g.hi && g2.hi < 2 * g.hi && !g2.abiertoHi, "margen con la altura como rango: " + g2.lo.toExponential(1) + " a " + g2.hi.toExponential(1));
+  // Aviso de nube paraguas: 9 × 10⁶ kg/s con la relación de Mastin et al. (2009), H = 2 V^0.241 y 2500 kg/m³.
+  var hP = 2 * Math.pow(9e6 / 2500, 0.241);
+  ok(!MO.cabeParaguas(hP - 0.1) && MO.cabeParaguas(hP + 0.1) && hP > 14 && hP < 14.8, "aviso de nube paraguas desde " + hP.toFixed(1) + " km sobre el cráter");
   // Valores de F al 95 % con 1 grado de libertad arriba (tablas): 6.61 con 5 abajo, 4.17 con 30.
   cerca(MO.limiteMasa(18), 1 + 6.61 / 5, 1e-12, "corte con 18 medidas"); cerca(MO.limiteMasa(93), 1 + 4.17 / 30, 5e-4, "corte con 93 medidas");
 })();

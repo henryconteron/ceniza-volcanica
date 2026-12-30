@@ -9,6 +9,10 @@
   /* Mastin et al. (2009), ec. 1: H = 2.00 V^0.241, H en km sobre el centro de emisión, V en m³/s de roca densa. */
   function caudalMastin(hKmSobreCrater) { return Math.pow(hKmSobreCrater / 2.0, 1 / 0.241); }
   function alturaMastin(caudalDRE) { return 2.0 * Math.pow(caudalDRE, 0.241); }
+  /* ¿La columna es tan intensa como las que forman nube paraguas? La más débil de las tres que modelan Mastin y
+     Van Eaton (2020), Calbuco 2015, emitía de 9 a 16 × 10⁶ kg/s. Aquí el caudal sale de la altura. */
+  var CAUDAL_PARAGUAS = 9e6;
+  function cabeParaguas(hKmSobreCrater) { return caudalMastin(hKmSobreCrater) * RHO_DRE >= CAUDAL_PARAGUAS; }
   function masaMastin(hKmSobreCrater, duracionS) { return caudalMastin(hKmSobreCrater) * RHO_DRE * duracionS; }
 
   /* ---------------------------------------------------------------- generador aleatorio reproducible */
@@ -448,12 +452,18 @@
   }
   function margenMasa(p, perfil, puntos, criterio, opciones) {
     opciones = opciones || {};
-    var minH = p.zv + 500, NM = opciones.libres || ["K", "phiMed", "phiSig", "vFactor", "dDir"], obs = puntos.map(function (q) { return q.obs; }), evals = 0;
+    var minH = p.zv + 500, NM = (opciones.libres || ["K", "phiMed", "phiSig", "vFactor", "dDir"]).slice(), eH = opciones.errorAltura || 0;
+    // La altura entra como un rango: entre (1 − eH) y (1 + eH) veces la del ajuste, medida desde el cráter.
+    var hLo = Math.max(minH, p.zv + (p.H - p.zv) * (1 - eH)), hHi = Math.min(AJUSTABLES.H.max, p.zv + (p.H - p.zv) * (1 + eH));
+    if (eH > 0 && hHi > hLo) NM.push("H");
+    function libre(nm, v) { if (nm !== "H") return aLibre(nm, v, minH); var t = Math.min(0.98, Math.max(0.02, (v - hLo) / (hHi - hLo))); return Math.log(t / (1 - t)); }
+    function valor(nm, u) { return nm === "H" ? hLo + (hHi - hLo) / (1 + Math.exp(-u)) : deLibre(nm, u, minH); }
+    var obs = puntos.map(function (q) { return q.obs; }), evals = 0;
     var q0 = Object.assign({}, p, { nCol: Math.min(p.nCol, 20), nPart: Math.min(p.nPart, 20) });
     function f(x, M) {
       if (opciones.alAvanzar && ++evals % 20 === 0) opciones.alAvanzar(evals);
       var q = Object.assign({}, q0, { M: M }), vf = 1, dd = 0;
-      NM.forEach(function (nm, k) { var v = deLibre(nm, x[k], minH); if (nm === "vFactor") vf = v; else if (nm === "dDir") dd = v; else q[nm] = v; });
+      NM.forEach(function (nm, k) { var v = valor(nm, x[k]); if (nm === "vFactor") vf = v; else if (nm === "dDir") dd = v; else q[nm] = v; });
       var t = T.preparar(q, perfil.map(function (w) { return { z: w.z, v: w.v * vf, dir: w.dir + dd }; }));
       var s = 0;
       for (var i = 0; i < obs.length; i++) {
@@ -463,11 +473,13 @@
       return isFinite(s) ? s : 1e300;
     }
     var pasos = opciones.pasos || 12, d = 0.25, tope = opciones.maxIt || 120, lista = [];
-    function resolver(x, M) {
-      var r = nelderMead(function (u) { return f(u, M); }, x, NM.map(function (nm) { return nm === "dDir" ? 0.1 : 0.4; }), tope, 1e-6);
-      return { M: M, x: r.x, f: r.f };
+    var pasosNM = NM.map(function (nm) { return nm === "dDir" ? 0.1 : 0.4; }), conH = NM.indexOf("H") >= 0;
+    function resolver(x, M, quieta) { // quieta: la altura se queda en la del ajuste
+      var fin = quieta ? [x0[x0.length - 1]] : [];
+      var r = nelderMead(function (u) { return f(u.concat(fin), M); }, quieta ? x.slice(0, -1) : x, quieta ? pasosNM.slice(0, -1) : pasosNM, tope, 1e-6);
+      return { M: M, x: r.x.concat(fin), f: r.f };
     }
-    var x0 = NM.map(function (nm) { return aLibre(nm, nm === "vFactor" ? 1 : nm === "dDir" ? 0 : p[nm], minH); });
+    var x0 = NM.map(function (nm) { return libre(nm, nm === "vFactor" ? 1 : nm === "dDir" ? 0 : p[nm]); });
     lista[pasos] = resolver(x0, p.M);
     var corte = 4 * limiteMasa(obs.length), fin = {};
     [1, -1].forEach(function (s) {
@@ -493,6 +505,8 @@
           if (g) { x[iMed] = aLibre("phiMed", g[0], minH); x[iSig] = aLibre("phiSig", g[1], minH); }
           var r = resolver(x, M);
           if (!lista[k] || r.f < lista[k].f) lista[k] = r;
+          // Con la altura quieta hay un parámetro menos y a veces llega más abajo. El rango nunca debe acortar el margen.
+          if (conH) { r = resolver(x, M, true); if (r.f < lista[k].f) lista[k] = r; }
         });
         fin[s] = Math.max(fin[s], i);
         if (lista[k].f > corteAhora()) break;
@@ -509,11 +523,11 @@
       return { M: a.M * Math.pow(b.M / a.M, t), abierto: false };
     }
     var lo = borde(-1), hi = borde(1);
-    return { lo: lo.M, hi: hi.M, abiertoLo: lo.abierto, abiertoHi: hi.abierto, limite: lim / min, perfil: lista.map(function (q) { return { M: q.M, f: q.f / min }; }) };
+    return { lo: lo.M, hi: hi.M, abiertoLo: lo.abierto, abiertoHi: hi.abierto, altura: eH > 0 && hHi > hLo ? [hLo, hHi] : null, limite: lim / min, perfil: lista.map(function (q) { return { M: q.M, f: q.f / min }; }) };
   }
 
   var api = {
-    RHO_DRE: RHO_DRE, caudalMastin: caudalMastin, alturaMastin: alturaMastin, masaMastin: masaMastin,
+    RHO_DRE: RHO_DRE, caudalMastin: caudalMastin, alturaMastin: alturaMastin, masaMastin: masaMastin, cabeParaguas: cabeParaguas,
     azar: azar, limitesAuto: limitesAuto, malla: malla, masaEnMalla: masaEnMalla, masaEnRectangulo: masaEnRectangulo,
     isolineas: isolineas, unirSegmentos: unirSegmentos, muestrear: muestrear, percentil: percentil,
     monteCarloSitios: monteCarloSitios, monteCarloMalla: monteCarloMalla,

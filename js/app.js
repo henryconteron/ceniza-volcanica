@@ -1022,20 +1022,24 @@
     try { este = aparte = new Worker(RUTA_TRABAJADOR); } catch (e) { listo(null); return; }
     este.onmessage = function (ev) { if (ev.data.error) listo(null); else if (ev.data.resultado) listo(ev.data.resultado); };
     este.onerror = function () { listo(null); };
-    este.postMessage({ id: 1, tipo: "margen", p: de.p, perfil: de.perfil, puntos: DATOS.map(function (q) { return { n: q.n, e: q.e, z: q.z, obs: q.obs }; }), criterio: S.ajuste.criterio });
+    este.postMessage({ id: 1, tipo: "margen", p: de.p, perfil: de.perfil, puntos: DATOS.map(function (q) { return { n: q.n, e: q.e, z: q.z, obs: q.obs }; }), criterio: S.ajuste.criterio,
+      errorAltura: S.ajuste.libres.indexOf("H") >= 0 ? 0.5 : 0.2 }); // ±20 % es lo que suele errar una altura observada (Costa et al., 2016)
   }
+  function km1(m) { return String(+(m / 1000).toFixed(1)); }
   function margenTxt() {
     var g = AJ && AJ.margen;
     if (!g) return null;
     var veces = g.hi / g.lo, sinFin = g.abiertoLo || g.abiertoHi;
     var rango = g.abiertoHi ? (g.abiertoLo ? "cualquiera" : "desde " + cient(g.lo) + " kg, sin tope") : g.abiertoLo ? "hasta " + cient(g.hi) + " kg, sin piso" : "de " + cient(g.lo) + " a " + cient(g.hi) + " kg";
     return { rango: rango, clase: sinFin || veces > 30 ? "malo" : veces > 5 ? "regular" : "bueno",
-      juicio: sinFin || veces > 30 ? "Estos sitios no fijan la masa. Hacen falta medidas más lejos del volcán y a los dos lados del eje de la nube." : veces > 5 ? "La masa es solo un orden de magnitud." : "Los sitios fijan bien la masa, si la altura de la columna es la correcta." };
+      juicio: sinFin || veces > 30 ? "Estos sitios no fijan la masa. Hacen falta medidas más lejos del volcán y a los dos lados del eje de la nube." : veces > 5 ? "La masa es solo un orden de magnitud." : "Los sitios fijan bien la masa.",
+      altura: g.altura ? "Cuenta con la columna entre " + km1(g.altura[0]) + " y " + km1(g.altura[1]) + " km sobre el mar." : "",
+      paraguas: MO.cabeParaguas((AJ.p.H - AJ.p.zv) / 1000) ? "Una columna de " + km1(AJ.p.H - AJ.p.zv) + " km sobre el cráter pudo abrir una nube paraguas. Este modelo no la tiene, y entonces la masa puede salir mal aunque calce." : "" };
   }
   function pintarMargen() {
     var d = $("d-margen"); if (!d || !AJ) return;
     var t = margenTxt();
-    d.innerHTML = t ? "<p class='" + (t.clase === "bueno" ? "nota" : "aviso") + "'><b>Masas que calzan casi igual: " + t.rango + ".</b> " + t.juicio + "</p>" : AJ.margen === null ? "<p class='nota'>No se pudo calcular el margen de la masa.</p>" : "<p class='nota'>Buscando qué otras masas calzan casi igual. Con muchos sitios tarda cerca de un minuto.</p>";
+    d.innerHTML = t ? "<p class='" + (t.clase === "bueno" ? "nota" : "aviso") + "'><b>Masas que calzan casi igual: " + t.rango + ".</b> " + t.juicio + (t.altura ? " " + t.altura : "") + "</p>" + (t.paraguas ? "<p class='aviso'>" + t.paraguas + "</p>" : "") : AJ.margen === null ? "<p class='nota'>No se pudo calcular el margen de la masa.</p>" : "<p class='nota'>Buscando qué otras masas calzan casi igual. Con muchos sitios tarda cerca de un minuto.</p>";
   }
   function valorTxt(k, v) {
     if (k === "M") return cient(v) + " kg";
