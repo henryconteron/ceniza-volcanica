@@ -437,12 +437,87 @@
     return { p: c.p, perfil: c.perfil, vFactor: c.vFactor, dDir: c.dDir, calc: calc, medidas: medidas(obs, calc), evaluaciones: evals, objetivo: mejor.f };
   }
 
+  /* Qué masas calzan casi igual de bien. Con la masa fija en cada valor se vuelven a ajustar la difusión, el tamaño de
+     grano (mediana y desviación) y el viento, y se mira cuánto empeora el desajuste. Entran en el margen las masas cuyo
+     desajuste no pasa de (1 + F/ν) veces el menor, con F de Fisher al 95 % (1 y ν grados de libertad).
+     Los errores de sitios vecinos se parecen, así que ν cuenta un dato de cada tres. La altura escrita se da por cierta. */
+  var F95 = [161.4, 18.51, 10.13, 7.71, 6.61, 5.99, 5.59, 5.32, 5.12, 4.96, 4.84, 4.75, 4.67, 4.6, 4.54, 4.49, 4.45, 4.41, 4.38, 4.35];
+  function limiteMasa(n, libres) {
+    var nu = Math.max(1, Math.round(n / 3) - 1);
+    return 1 + (nu <= 20 ? F95[nu - 1] : 3.84 + 10.2 / nu) / nu;
+  }
+  function margenMasa(p, perfil, puntos, criterio, opciones) {
+    opciones = opciones || {};
+    var minH = p.zv + 500, NM = opciones.libres || ["K", "phiMed", "phiSig", "vFactor", "dDir"], obs = puntos.map(function (q) { return q.obs; }), evals = 0;
+    var q0 = Object.assign({}, p, { nCol: Math.min(p.nCol, 20), nPart: Math.min(p.nPart, 20) });
+    function f(x, M) {
+      if (opciones.alAvanzar && ++evals % 20 === 0) opciones.alAvanzar(evals);
+      var q = Object.assign({}, q0, { M: M }), vf = 1, dd = 0;
+      NM.forEach(function (nm, k) { var v = deLibre(nm, x[k], minH); if (nm === "vFactor") vf = v; else if (nm === "dDir") dd = v; else q[nm] = v; });
+      var t = T.preparar(q, perfil.map(function (w) { return { z: w.z, v: w.v * vf, dir: w.dir + dd }; }));
+      var s = 0;
+      for (var i = 0; i < obs.length; i++) {
+        var c = T.carga(t, puntos[i].n, puntos[i].e, puntos[i].z), e = criterio === "log" ? Math.log10(Math.max(c, 1e-12) / obs[i]) : c - obs[i];
+        s += criterio === "chi2" ? e * e / obs[i] : e * e;
+      }
+      return isFinite(s) ? s : 1e300;
+    }
+    var pasos = opciones.pasos || 12, d = 0.25, tope = opciones.maxIt || 120, lista = [];
+    function resolver(x, M) {
+      var r = nelderMead(function (u) { return f(u, M); }, x, NM.map(function (nm) { return nm === "dDir" ? 0.1 : 0.4; }), tope, 1e-6);
+      return { M: M, x: r.x, f: r.f };
+    }
+    var x0 = NM.map(function (nm) { return aLibre(nm, nm === "vFactor" ? 1 : nm === "dDir" ? 0 : p[nm], minH); });
+    lista[pasos] = resolver(x0, p.M);
+    var corte = 4 * limiteMasa(obs.length), fin = {};
+    [1, -1].forEach(function (s) {
+      for (var i = 1; i <= pasos; i++) {
+        lista[pasos + s * i] = resolver(lista[pasos + s * (i - 1)].x, p.M * Math.pow(10, s * i * d));
+        // Dos pasos seguidos muy por encima del corte: más lejos ya no hace falta mirar.
+        if (i > 1 && lista[pasos + s * i].f > corte * lista[pasos].f && lista[pasos + s * (i - 1)].f > corte * lista[pasos].f) break;
+      }
+      fin[s] = Math.min(i, pasos);
+      // De vuelta hacia el centro: arregla los pasos que se quedaron a medias.
+      for (i = fin[s] - 1; i >= 0; i--) { var k = pasos + s * i, r = resolver(lista[k + s].x, lista[k].M); if (r.f < lista[k].f) lista[k] = r; }
+    });
+    // El simplex puede seguir un camino malo y dejar corto el margen. En el primer paso que se sale se prueban otros
+    // tamaños de grano, del más grueso al más fino; si alguno calza, se sigue hacia afuera.
+    var granos = [[-4, 3], [2, 0.6], [5, 4.5], [7.5, 3.5]], iMed = NM.indexOf("phiMed"), iSig = NM.indexOf("phiSig");
+    function corteAhora() { return Math.min.apply(null, lista.filter(Boolean).map(function (q) { return q.f; })) * limiteMasa(obs.length); }
+    if (iMed >= 0 && iSig >= 0) [1, -1].forEach(function (s) {
+      for (var i = 1; i <= pasos; i++) {
+        var k = pasos + s * i, dentro = lista[k - s], M = p.M * Math.pow(10, s * i * d);
+        if (lista[k] && lista[k].f <= corteAhora()) continue;
+        [null].concat(granos).forEach(function (g) {
+          var x = dentro.x.slice();
+          if (g) { x[iMed] = aLibre("phiMed", g[0], minH); x[iSig] = aLibre("phiSig", g[1], minH); }
+          var r = resolver(x, M);
+          if (!lista[k] || r.f < lista[k].f) lista[k] = r;
+        });
+        fin[s] = Math.max(fin[s], i);
+        if (lista[k].f > corteAhora()) break;
+      }
+    });
+    lista = lista.slice(pasos - fin[-1], pasos + fin[1] + 1);
+    var min = Math.min.apply(null, lista.map(function (q) { return q.f; })), lim = min * limiteMasa(obs.length);
+    // Se camina desde el mejor valor hacia afuera, para quedarse con el tramo que lo contiene.
+    function borde(s) {
+      var k = lista.findIndex(function (q) { return q.f === min; });
+      while (lista[k + s] && lista[k + s].f <= lim) k += s;
+      if (!lista[k + s]) return { M: lista[k].M, abierto: true };
+      var a = lista[k + s], b = lista[k], t = (Math.log(lim) - Math.log(a.f)) / (Math.log(b.f) - Math.log(a.f));
+      return { M: a.M * Math.pow(b.M / a.M, t), abierto: false };
+    }
+    var lo = borde(-1), hi = borde(1);
+    return { lo: lo.M, hi: hi.M, abiertoLo: lo.abierto, abiertoHi: hi.abierto, limite: lim / min, perfil: lista.map(function (q) { return { M: q.M, f: q.f / min }; }) };
+  }
+
   var api = {
     RHO_DRE: RHO_DRE, caudalMastin: caudalMastin, alturaMastin: alturaMastin, masaMastin: masaMastin,
     azar: azar, limitesAuto: limitesAuto, malla: malla, masaEnMalla: masaEnMalla, masaEnRectangulo: masaEnRectangulo,
     isolineas: isolineas, unirSegmentos: unirSegmentos, muestrear: muestrear, percentil: percentil,
     monteCarloSitios: monteCarloSitios, monteCarloMalla: monteCarloMalla,
-    medidas: medidas, nelderMead: nelderMead, AJUSTABLES: AJUSTABLES, ajustar: ajustar
+    medidas: medidas, nelderMead: nelderMead, AJUSTABLES: AJUSTABLES, ajustar: ajustar, margenMasa: margenMasa, limiteMasa: limiteMasa
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MODELO = api;

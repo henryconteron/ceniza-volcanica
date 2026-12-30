@@ -302,6 +302,16 @@ REF.escenarios.forEach(function (e) {
     var rumbo = ((dir + r.dDir) % 360 + 360) % 360;
     ok(rumbo > 270 && rumbo < 285 && r.p.M > 1e10 && r.p.M < 3e10, "rumbo y masa desde " + dir + "° (" + rumbo.toFixed(0) + "°, " + r.p.M.toExponential(2) + " kg)");
   });
+  // Margen de la masa: con los 22 sitios contiene la publicada (2 × 10¹⁰ kg); con los 7 cercanos no tiene tope.
+  function margen(sitios) {
+    var r = MO.ajustar(p, [{ z: 0, v: 5.2, dir: 277 }, { z: 25000, v: 5.2, dir: 277 }], sitios, ["M", "K", "phiMed", "vFactor", "dDir"], "log", { reinicios: 1, maxIt: 200 });
+    return MO.margenMasa(r.p, r.perfil, sitios, "log");
+  }
+  var g = margen(pts), h = margen(pts.filter(function (q, k) { return km[k] < 14 && Math.hypot(q.n, q.e) < 14000; }));
+  ok(!g.abiertoLo && !g.abiertoHi && g.lo < 2e10 && g.hi > 2e10 && g.hi / g.lo > 5 && g.hi / g.lo < 60, "margen de la masa con 22 sitios: " + g.lo.toExponential(1) + " a " + g.hi.toExponential(1));
+  ok(h.abiertoHi && h.lo < 2e10, "con los sitios a menos de 14 km la masa no tiene tope");
+  // Valores de F al 95 % con 1 grado de libertad arriba (tablas): 6.61 con 5 abajo, 4.17 con 30.
+  cerca(MO.limiteMasa(18), 1 + 6.61 / 5, 1e-12, "corte con 18 medidas"); cerca(MO.limiteMasa(93), 1 + 4.17 / 30, 5e-4, "corte con 93 medidas");
 })();
 
 // ---------------------------------------------------------------- ajuste: mínimos falsos con depósitos finos y viento lejos del real

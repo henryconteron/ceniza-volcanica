@@ -68,9 +68,16 @@ var G = require(path.join(__dirname, "../js/geo.js"));
     var cerca = pts.filter(function (q) { return Math.hypot(q.n, q.e) < 14000; }), lejos = pts.filter(function (q) { return cerca.indexOf(q) < 0; });
     console.log("  Ajuste con los " + cerca.length + " sitios a menos de 14 km, en los otros " + lejos.length + " (" + cr + "): " + fuera(b3, w0, cerca, lejos, cr));
     console.log("  Al revés (" + cr + "): " + fuera(b3, w0, lejos, cerca, cr));
+    if (cr === "log") { margen("los 22 sitios", b3, w0, pts, 2e10, 2e10); margen("los " + cerca.length + " cercanos", b3, w0, cerca, 2e10, 2e10); margen("los " + lejos.length + " lejanos", b3, w0, lejos, 2e10, 2e10); }
   });
 })();
 
+// Margen de la masa que da la página después de un ajuste, y si toca la masa publicada.
+function margen(etq, base, viento, sitios, desde, hasta) {
+  var r = MO.ajustar(base, viento, sitios, ["M", "K", "phiMed", "vFactor", "dDir"], "log", { reinicios: 2, maxIt: 300 }), g = MO.margenMasa(r.p, r.perfil, sitios, "log");
+  console.log("  Margen de la masa con " + etq + ": " + (g.abiertoLo ? "menos de " : "") + g.lo.toExponential(1) + " a " + (g.abiertoHi ? "más de " : "") + g.hi.toExponential(1) + " kg; " +
+    (g.lo <= hasta && g.hi >= desde ? "toca" : "NO toca") + " la publicada");
+}
 // Errores en los sitios que no se usaron para ajustar.
 function errores(l) {
   return "error típico × " + Math.pow(10, Math.sqrt(l.reduce(function (a, b) { return a + b * b; }, 0) / l.length)).toFixed(2) + ", " +
@@ -89,10 +96,10 @@ function prediccion(base, viento, pts, criterio, grupos) {
 
 // ---------------------------------------------------------------- Cerro Negro 1992 y Shinmoedake 2011 (White et al., 2017)
 [{
-  nombre: "Cerro Negro 1992", archivo: process.argv[3], lat: 12.506, lon: -86.702, zona: 16, z: 150, dir: 250, v: [10, 10],
+  nombre: "Cerro Negro 1992", archivo: process.argv[3], lat: 12.506, lon: -86.702, zona: 16, z: 150, dir: 250, v: [10, 10], pub: [3.2e10, 7.3e10],
   base: { zv: 728, H: 10000, alfa: 2, beta: 2, M: 4e10, phiMin: -5, phiMax: 5, phiMed: 0, phiSig: 2, C: 0.04, K: 1000, FTT: 2800, rhoLit: 2400, rhoPum: 900, nCol: 40, nPart: 30 }
 }, {
-  nombre: "Shinmoedake 2011", archivo: process.argv[4], lat: 31.9117, lon: 130.8817, zona: 52, z: 300, dir: 135, v: [5, 70],
+  nombre: "Shinmoedake 2011", archivo: process.argv[4], lat: 31.9117, lon: 130.8817, zona: 52, z: 300, dir: 135, v: [5, 70], pub: [8.2e9, 2.6e10],
   base: { zv: 1400, H: 8000, alfa: 2, beta: 2, M: 1.5e10, phiMin: -6, phiMax: 6, phiMed: 0, phiSig: 2, C: 0.04, K: 1000, FTT: 300, rhoLit: 2600, rhoPum: 1000, nCol: 40, nPart: 30 }
 }].forEach(function (c) {
   if (!c.archivo || !fs.existsSync(c.archivo)) { console.log("\n" + c.nombre + ": sin archivo de cargas, se omite."); return; }
@@ -105,6 +112,8 @@ function prediccion(base, viento, pts, criterio, grupos) {
     console.log("  " + cr + ": M " + r.p.M.toExponential(2) + " kg, rumbo " + ((r.perfil[0].dir % 360 + 360) % 360).toFixed(0) + "°, error típico × " + Math.pow(10, r.medidas.rmsLog).toFixed(2));
   });
   console.log("  En sitios no usados, por octavos (log): " + prediccion(c.base, w, pts, "log", 8));
+  var orden = pts.slice().sort(function (a, b) { return Math.hypot(a.n, a.e) - Math.hypot(b.n, b.e); }), tercio = Math.round(pts.length / 3);
+  [["todos", orden], ["el tercio más cercano", orden.slice(0, tercio)], ["los dos tercios más lejanos", orden.slice(tercio)]].forEach(function (x) { margen(x[0], c.base, w, x[1], c.pub[0], c.pub[1]); });
 });
 
 // ---------------------------------------------------------------- Pululahua, 2450 AP (Volentik et al., 2010)

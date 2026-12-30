@@ -123,7 +123,7 @@
   // Wilson, Jenkins y Stewart (2015).
   function efecto(mm) { return mm < 0.001 ? "Prácticamente no llega ceniza." : mm < 1 ? "Puede dañar cultivos y pastos." : mm < 10 ? "Puede afectar a personas vulnerables, los cultivos, los vuelos y los servicios." : mm < 100 ? "Afecta la vida diaria, los cultivos y los servicios. El daño a los edificios es poco probable." : "Pueden colapsar techos livianos, de gran luz y poca pendiente."; }
   function prob() { var r = B.mc(), e = elSitio(); if (!r || !e || !r.sitios[e.i]) return null; var z = r.sitios[e.i], n = z.cargas.length; return { a: B.mm(z.p05), b: B.mm(z.p95), n: n, p: z.cargas.filter(function (c) { return B.mm(c) >= S().unc.umbral; }).length / n }; }
-  function ajusteTxt() { var a = B.ajuste(); return a ? "Ajustado: " + S().ajuste.libres.map(function (k) { return MODELO.AJUSTABLES[k].nombre.toLowerCase() + (k === "M" ? " " + B.cient(a.p.M) + " kg" : k === "H" ? " " + sig(km(a.p.H)) + " km" : ""); }).join(", ") + "." : ""; }
+  function ajusteTxt() { var a = B.ajuste(); return a ? "Ajustado: " + S().ajuste.libres.map(function (k) { return MODELO.AJUSTABLES[k].nombre.toLowerCase() + (k === "M" ? " " + B.cient(a.p.M) + " kg" : k === "H" ? " " + sig(km(a.p.H)) + " km" : ""); }).join(", ") + "." + (S().ajuste.libres.indexOf("M") < 0 ? "" : B.margen() ? " Calzan casi igual masas " + (B.margen().rango === "cualquiera" ? "de casi cualquier valor" : B.margen().rango) + ". " + B.margen().juicio : a.margen === undefined ? " Buscando qué otras masas calzan…" : "") : ""; }
 
   // Para la tarjeta del inicio: un caso fijo y liviano.
   var muestra = null;

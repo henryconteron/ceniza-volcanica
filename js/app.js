@@ -417,7 +417,8 @@
 
   // ---------------------------------------------------------------- trabajador
   var trabajador = null, pendientes = {}, sigId = 1;
-  try { trabajador = new Worker("js/trabajador.js" + new URL(document.currentScript.src).search); } catch (e) { trabajador = null; }
+  var RUTA_TRABAJADOR = "js/trabajador.js" + new URL(document.currentScript.src).search;
+  try { trabajador = new Worker(RUTA_TRABAJADOR); } catch (e) { trabajador = null; }
   if (trabajador) {
     trabajador.onmessage = function (ev) {
       var m = ev.data, cb = pendientes[m.id];
@@ -1003,9 +1004,39 @@
       b.disabled = false; barra("d-progreso", 1);
       if (revision !== revisionAjuste) { Marco.refrescar(); return; }
       AJ = res; AJ.antes = antes; mostrarAjuste(); Marco.refrescar();
+      if (S.ajuste.libres.indexOf("M") >= 0) pedirMargen(revision);
     }, function (e) { b.disabled = false; barra("d-progreso", 1); nota("No se pudo ajustar: " + e); Marco.refrescar(); },
     function (m) { if (m.evaluaciones) barra("d-progreso", Math.min(0.95, m.evaluaciones / 3600)); });
   });
+  // La masa ajustada sola engaña: se busca qué otras masas calzan casi igual. Tarda de segundos a cerca de un minuto,
+  // así que va en un trabajador aparte para no detener el mapa.
+  var aparte = null;
+  function pedirMargen(revision) {
+    var de = AJ, este = null;
+    if (aparte) { aparte.terminate(); aparte = null; }
+    function listo(g) {
+      if (este) { este.terminate(); if (aparte === este) aparte = null; }
+      if (revision !== revisionAjuste || AJ !== de) return;
+      AJ.margen = g; pintarMargen(); Marco.refrescar();
+    }
+    try { este = aparte = new Worker(RUTA_TRABAJADOR); } catch (e) { listo(null); return; }
+    este.onmessage = function (ev) { if (ev.data.error) listo(null); else if (ev.data.resultado) listo(ev.data.resultado); };
+    este.onerror = function () { listo(null); };
+    este.postMessage({ id: 1, tipo: "margen", p: de.p, perfil: de.perfil, puntos: DATOS.map(function (q) { return { n: q.n, e: q.e, z: q.z, obs: q.obs }; }), criterio: S.ajuste.criterio });
+  }
+  function margenTxt() {
+    var g = AJ && AJ.margen;
+    if (!g) return null;
+    var veces = g.hi / g.lo, sinFin = g.abiertoLo || g.abiertoHi;
+    var rango = g.abiertoHi ? (g.abiertoLo ? "cualquiera" : "desde " + cient(g.lo) + " kg, sin tope") : g.abiertoLo ? "hasta " + cient(g.hi) + " kg, sin piso" : "de " + cient(g.lo) + " a " + cient(g.hi) + " kg";
+    return { rango: rango, clase: sinFin || veces > 30 ? "malo" : veces > 5 ? "regular" : "bueno",
+      juicio: sinFin || veces > 30 ? "Estos sitios no fijan la masa. Hacen falta medidas más lejos del volcán y a los dos lados del eje de la nube." : veces > 5 ? "La masa es solo un orden de magnitud." : "Los sitios fijan bien la masa, si la altura de la columna es la correcta." };
+  }
+  function pintarMargen() {
+    var d = $("d-margen"); if (!d || !AJ) return;
+    var t = margenTxt();
+    d.innerHTML = t ? "<p class='" + (t.clase === "bueno" ? "nota" : "aviso") + "'><b>Masas que calzan casi igual: " + t.rango + ".</b> " + t.juicio + "</p>" : AJ.margen === null ? "<p class='nota'>No se pudo calcular el margen de la masa.</p>" : "<p class='nota'>Buscando qué otras masas calzan casi igual. Con muchos sitios tarda cerca de un minuto.</p>";
+  }
   function valorTxt(k, v) {
     if (k === "M") return cient(v) + " kg";
     if (k === "H") return Math.round(v) + " m";
@@ -1023,14 +1054,14 @@
       var cerca = AJUSTE_LIMITE(k, despues);
       h += "<tr><td>" + esc(MO.AJUSTABLES[k].nombre) + "</td><td class='num'>" + valorTxt(k, antes) + "</td><td class='num'><b>" + valorTxt(k, despues) + "</b>" + (cerca ? " <span class='aviso-chico'>en el límite</span>" : "") + "</td></tr>";
     });
-    h += "</tbody></table><div class='cifras'>" +
+    h += "</tbody></table>" + (S.ajuste.libres.indexOf("M") >= 0 ? "<div id='d-margen' aria-live='polite'></div>" : "") + "<div class='cifras'>" +
       "<div class='cifra destacada'><span>Error típico (en log)</span><b>× " + Math.pow(10, m.rmsLog).toFixed(2) + "</b></div>" +
       "<div class='cifra'><span>R² (carga)</span><b>" + (m.r2 === null ? "No definido" : m.r2.toFixed(2)) + "</b></div>" +
       "<div class='cifra'><span>Chi² de Tephra2</span><b>" + (+m.chi2.toPrecision(3)) + "</b></div>" +
       "<div class='cifra'><span>Error cuadrático medio</span><b>" + (+m.rmse.toPrecision(3)) + "</b> <small>kg/m²</small></div></div>" +
       "<p class='nota'>«Error típico × 1.3» quiere decir que el modelo suele quedar dentro de un 30 % de lo medido. " + AJ.evaluaciones + " evaluaciones del modelo, desde varios comienzos (Nelder-Mead). Un parámetro que queda en el límite de su rango no está determinado por los datos.</p>" +
       "<div class='acciones'><button class='boton' id='d-usar' type='button'>Usar estos valores en el escenario</button></div>";
-    $("d-resultado").innerHTML = h;
+    $("d-resultado").innerHTML = h; pintarMargen();
     var f = S.ajuste.medida === "cm" ? 100 / S.rhoDep : S.ajuste.medida === "mm" ? 1000 / S.rhoDep : 1;
     var u = { cm: "cm", mm: "mm", kgm2: "kg/m²" }[S.ajuste.medida];
     GR.ajuste($("g-ajuste"), DATOS.map(function (q) { return q.obs * f; }), AJ.calc.map(function (c) { return c * f; }), DATOS.map(function (q) { return q.nombre; }), u);
@@ -1094,7 +1125,7 @@
     elegirVolcan: function (n) { $("v-volcan").value = n; $("v-volcan").dispatchEvent(new Event("change")); }, traerViento: function () { var d = new Date(); d.setUTCMinutes(0, 0, 0); $("w-fecha").value = d.toISOString().slice(0, 13) + ":00"; $("w-traer").click(); },
     sitio: function (s) { if (typeof s === "number") S.sel = s; else { S.sitios.push({ nombre: s.nombre, lat: s.lat, lon: s.lon, z: Number.isFinite(s.z) ? s.z : S.zp }); S.sel = S.sitios.length - 1; MC = null; } S.puesto.sitio = 1; pintarSitios(); tablaSitios(); guardar(); },
     datos: function () { return DATOS; }, medidas: function (t) { cambiarTexto(t); llenarAjuste(); }, leido: function () { return $("d-estado").textContent; },
-    opcion: function (k, v) { S.ajuste[k] = v; llenarAjuste(); actualizarDatos(); guardar(); }, ajustar: function () { if (!DATOS || DATOS.length < 3) return "Hacen falta al menos 3 puntos."; if (S.ajuste.libres.length >= DATOS.length) S.ajuste.libres = S.ajuste.libres.slice(0, DATOS.length - 1); $("d-ajustar").click(); Marco.refrescar(); }, ajustando: function () { return $("d-ajustar").disabled; }, ajuste: function () { return AJ; }, usarAjuste: usarAjuste,
+    opcion: function (k, v) { S.ajuste[k] = v; llenarAjuste(); actualizarDatos(); guardar(); }, ajustar: function () { if (!DATOS || DATOS.length < 3) return "Hacen falta al menos 3 puntos."; if (S.ajuste.libres.length >= DATOS.length) S.ajuste.libres = S.ajuste.libres.slice(0, DATOS.length - 1); $("d-ajustar").click(); Marco.refrescar(); }, ajustando: function () { return $("d-ajustar").disabled; }, ajuste: function () { return AJ; }, margen: margenTxt, usarAjuste: usarAjuste,
     extension: function (v) { S.ext = +v; $("m-ext").value = v; recalcular(); }, abrirCaso: aplicarEjemplo, ejemplo: function () { aplicarEjemplo("tungurahua2006"); }
   };
   $("i-csv").addEventListener("click", function () {

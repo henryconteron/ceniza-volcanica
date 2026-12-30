@@ -20,6 +20,8 @@ self.onmessage = function (ev) {
       res = MO.monteCarloMalla(m.p, m.perfil, m.rangos, m.lim, m.nx, m.ny, m.zp, m.umbral, m.n, m.semilla, avance);
     } else if (m.tipo === "ajuste") {
       res = MO.ajustar(m.p, m.perfil, m.puntos, m.libres, m.criterio, { reinicios: m.reinicios || 3, maxIt: m.maxIt || 400, alAvanzar: function (n) { self.postMessage({ id: id, evaluaciones: n }); } });
+    } else if (m.tipo === "margen") {
+      res = MO.margenMasa(m.p, m.perfil, m.puntos, m.criterio, { alAvanzar: function (n) { self.postMessage({ id: id, evaluaciones: n }); } });
     }
     self.postMessage({ id: id, resultado: res });
   } catch (e) {

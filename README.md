@@ -19,7 +19,7 @@ El informe se arma con lo que haya, incluso un solo dato, y sale en PDF o como t
 - Perfil de viento escrito a mano o traído del modelo GFS a través de Open-Meteo.
 - Mapa con isopacas, distribución de tamaños en cualquier punto, ceniza en poblados (Natural Earth) o en sitios propios.
 - Incertidumbre: Monte Carlo en los sitios (percentiles y probabilidad de superar un espesor) y mapa de probabilidad.
-- Ajuste a datos de campo (latitud y longitud o UTM; espesor o carga) con Nelder-Mead, como la versión de inversión de Tephra2.
+- Ajuste a datos de campo (latitud y longitud o UTM; espesor o carga) con Nelder-Mead, como la versión de inversión de Tephra2. Dice entre qué valores puede estar la masa y si los sitios alcanzan para fijarla.
 - Figura en SVG o PNG, isopacas en GeoJSON, malla y sitios en CSV, y enlace para compartir el escenario.
 - Volcanes del Ecuador continental del Global Volcanism Program y ejemplos de Reventador 2002, Tungurahua 2006 y Pululahua.
 
