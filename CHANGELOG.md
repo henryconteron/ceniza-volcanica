@@ -2,7 +2,7 @@
 
 Lo más reciente va primero. En negrita, lo que puede cambiar un resultado anterior.
 
-## Sin publicar
+## 2026-12-30
 
 - Después de un ajuste, la página dice entre qué valores puede estar la masa y si los sitios alcanzan para fijarla. Cuenta con que la altura de la columna puede errar 20 %. Con los 7 sitios cercanos de Tungurahua avisa que no alcanzan; con los 22, de 0.6 a 14 × 10¹⁰ kg. El margen toca la masa publicada en los 33 casos probados con tres depósitos. La masa del ajuste no cambia.
 - Avisa cuando la columna es tan alta que pudo abrir una nube paraguas, que este modelo no tiene.
